@@ -242,7 +242,7 @@
     \textbf{Hypothesis:} Flow fails due to mixed generator training---different temporal signatures cancel out.
     
     \vspace{0.3em}
-    \textbf{Experiment:} Train on ONE generator $\rightarrow$ test on all others.
+    \textbf{Experiment:} Test flow in both multi-gen and single-gen settings.
     
     \begin{table}
       \centering
@@ -250,13 +250,13 @@
         \toprule
         \textbf{Training Setup} & \textbf{No Flow (5ch)} & \textbf{+Flow (7ch)} \\
         \midrule
-        Multi-Gen (Leave-1-Out) & 85.6\% & -- \\
+        Multi-Gen (Leave-1-Out) & 85.6\% & 84.4\% \\
         Single-Gen $\rightarrow$ Cross & 74.9\% & 67.5\% \\
         \bottomrule
       \end{tabular}
     \end{table}
     
-    \textbf{Finding:} Flow hurts \textit{regardless} of training setup ($-7.4\%$). High variance across generators ($\pm$10\%) suggests the small dataset (100 videos/class) causes overfitting to Farneb\"ack estimation noise rather than learning true temporal artifacts.
+    \textbf{Finding:} Flow hurts in \textit{both} settings ($-1.2\%$ multi-gen, $-7.4\%$ single-gen). Modern generators have good temporal coherence---flow adds noise rather than signal.
   \end{block}
 
   \begin{block}{\Large Conclusion \& Future Work}
