@@ -39,7 +39,7 @@ from pathlib import Path
 from PIL import Image
 import cv2
 
-from preprocessing.features import resize_flow
+from preprocessing.features import resize_flow, normalize_stack, load_normalization_stats
 
 
 class VideoSplitFrameDataset(Dataset):
@@ -65,13 +65,21 @@ class VideoSplitFrameDataset(Dataset):
         transform: Optional transform to apply to tensor
     """
 
-    def __init__(self, split="train", features_root="data/features", 
+    def __init__(self, split="train", features_root="data/features",
                  use_flow=False, rgb_only=False, transform=None):
         self.samples = []
         self.transform = transform
         self.features_root = Path(features_root)
         self.use_flow = use_flow
         self.rgb_only = rgb_only
+
+        # Per-channel z-score stats computed on the training split only
+        # (see preprocessing/compute_normalization_stats.py). Applied to
+        # every split so val/test see features on the same scale training
+        # was fit on. Not needed in rgb_only mode since [0,1] RGB alone
+        # doesn't have the cross-channel scale-mismatch problem.
+        if not self.rgb_only:
+            self.norm_mean, self.norm_std = load_normalization_stats()
 
         # =====================================================================
         # Load split file containing video directory paths
@@ -188,6 +196,11 @@ class VideoSplitFrameDataset(Dataset):
             else:
                 # 5-channel mode: RGB(3) + FFT(1) + Residual(1)
                 x = np.concatenate([rgb, fft[..., None], res[..., None]], axis=2)
+
+            # Z-score normalize every channel (RGB, FFT, residual, [flow])
+            # using train-split statistics, so no single channel's raw
+            # scale dominates the randomly-initialized conv1's gradients.
+            x = normalize_stack(x, self.norm_mean, self.norm_std)
 
         # =====================================================================
         # Convert to PyTorch format

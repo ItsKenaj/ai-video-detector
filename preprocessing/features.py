@@ -9,9 +9,14 @@ order, same flow temporal baseline). See docs/PIPELINE.md for the
 rationale behind each choice here.
 """
 
+import json
 import cv2
 import numpy as np
 from pathlib import Path
+
+# Channel order for the fully-stacked (7-channel) feature tensor. Matches
+# the concatenation order in build_frame_stack / dataset_loader.py.
+CHANNEL_NAMES = ["r", "g", "b", "fft", "residual", "flow_x", "flow_y"]
 
 FARNEBACK_PARAMS = dict(
     pyr_scale=0.5,
@@ -163,3 +168,31 @@ def build_frame_stack(frame_bgr, prev_frame_bgr=None, use_flow=False, rgb_only=F
         return np.concatenate([rgb, fft[..., None], res[..., None], flow], axis=2)
 
     return np.concatenate([rgb, fft[..., None], res[..., None]], axis=2)
+
+
+def load_normalization_stats(path="splits/normalization_stats.json"):
+    """
+    Load per-channel mean/std computed over the training split by
+    preprocessing/compute_normalization_stats.py.
+
+    Returns:
+        (mean, std): float32 arrays of length 7, ordered per CHANNEL_NAMES
+    """
+    with open(path) as f:
+        stats = json.load(f)
+    mean = np.array(stats["mean"], dtype=np.float32)
+    std = np.array(stats["std"], dtype=np.float32)
+    return mean, std
+
+
+def normalize_stack(x, mean, std):
+    """
+    Z-score normalize a (H, W, C) feature stack, channel-by-channel.
+
+    `mean`/`std` must be at least length C; only the first C entries are
+    used, so the same stats array works whether `x` is 3, 5, or 7 channels
+    (RGB / RGB+FFT+Residual / +Flow) since CHANNEL_NAMES order matches the
+    concatenation order used everywhere channels are stacked.
+    """
+    c = x.shape[-1]
+    return (x - mean[:c]) / std[:c]
