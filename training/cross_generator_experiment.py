@@ -27,12 +27,14 @@ Output:
 
 Usage:
     python -m training.cross_generator_experiment
+    python -m training.cross_generator_experiment --use-flow
 =============================================================================
 """
 
 import json
 import os
 import random
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -44,6 +46,8 @@ from sklearn.metrics import roc_auc_score, accuracy_score
 import torchvision.models as models
 from PIL import Image
 import cv2
+
+from preprocessing.features import resize_flow, normalize_stack, load_normalization_stats
 
 # =============================================================================
 # Configuration
@@ -71,14 +75,16 @@ class CrossGenDataset(Dataset):
         use_flow: Whether to include optical flow (default: False)
     
     Returns per sample:
-        x: Tensor of shape [5, 224, 224] containing [RGB(3) + FFT(1) + Residual(1)]
+        x: Tensor of shape [5, 224, 224] or [7, 224, 224] (with flow),
+           z-score normalized using splits/normalization_stats.json
         y: Label (0=real, 1=synthetic)
     """
-    
+
     def __init__(self, video_list, manifest, use_flow=False):
         self.samples = []
         self.use_flow = use_flow
-        
+        self.norm_mean, self.norm_std = load_normalization_stats()
+
         # Iterate through each video directory and collect valid frame samples
         for video_dir in video_list:
             label = manifest[video_dir]["label"]
@@ -109,38 +115,45 @@ class CrossGenDataset(Dataset):
     def __getitem__(self, idx):
         """
         Load and preprocess a single frame with all modalities.
-        
+
         Processing steps:
             1. Load RGB image, normalize to [0, 1]
             2. Load FFT magnitude spectrum (numpy array)
             3. Load residual map (numpy array)
-            4. Resize all to 224x224 for ResNet
-            5. Concatenate into 5-channel tensor
-            6. Convert to PyTorch tensor (channels-first format)
+            4. Optionally load optical flow (rescaled on resize)
+            5. Resize all to 224x224 for ResNet
+            6. Concatenate into a 5- or 7-channel tensor
+            7. Z-score normalize using train-split statistics
+            8. Convert to PyTorch tensor (channels-first format)
         """
         frame_path, fft_path, res_path, flow_path, label = self.samples[idx]
-        
+
         # Load and preprocess RGB image
         rgb = np.array(Image.open(frame_path).convert("RGB")).astype(np.float32) / 255.0
         rgb = cv2.resize(rgb, (224, 224), interpolation=cv2.INTER_AREA)
-        
+
         # Load FFT and residual features (stored as numpy arrays)
         fft = np.load(fft_path).astype(np.float32)
         res = np.load(res_path).astype(np.float32)
-        
+
         # Resize features to match RGB dimensions
         fft = cv2.resize(fft, (224, 224), interpolation=cv2.INTER_AREA)
         res = cv2.resize(res, (224, 224), interpolation=cv2.INTER_AREA)
-        
-        # Concatenate modalities: RGB(3) + FFT(1) + Residual(1) = 5 channels
-        # FFT and residual are single-channel, so we add a dimension
-        x = np.concatenate([rgb, fft[..., None], res[..., None]], axis=2)
-        
+
+        if self.use_flow and flow_path.exists():
+            flow = np.load(flow_path).astype(np.float32)
+            flow = resize_flow(flow, (224, 224))
+            x = np.concatenate([rgb, fft[..., None], res[..., None], flow], axis=2)
+        else:
+            x = np.concatenate([rgb, fft[..., None], res[..., None]], axis=2)
+
+        x = normalize_stack(x, self.norm_mean, self.norm_std)
+
         # Convert to PyTorch format: [H, W, C] -> [C, H, W]
         x = np.transpose(x, (2, 0, 1))
         x = torch.from_numpy(x).float()
         y = torch.tensor(label, dtype=torch.float32)
-        
+
         return x, y
 
 
@@ -228,24 +241,25 @@ def get_model(in_channels=5):
     return model
 
 
-def train_model(train_videos, manifest, epochs=EPOCHS):
+def train_model(train_videos, manifest, use_flow=False, epochs=EPOCHS):
     """
     Train a ResNet18 model on the given video list.
-    
+
     Args:
         train_videos: List of video directory paths for training
         manifest: Video manifest for label lookup
+        use_flow: Include optical flow (7 channels) instead of 5
         epochs: Number of training epochs
-    
+
     Returns:
         Trained PyTorch model
     """
     # Create dataset and dataloader
-    train_ds = CrossGenDataset(train_videos, manifest)
+    train_ds = CrossGenDataset(train_videos, manifest, use_flow=use_flow)
     train_dl = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True, num_workers=2)
-    
+
     # Initialize model, loss function, and optimizer
-    model = get_model(in_channels=5).to(DEVICE)
+    model = get_model(in_channels=7 if use_flow else 5).to(DEVICE)
     criterion = nn.BCEWithLogitsLoss()  # Binary cross-entropy with logits
     optimizer = torch.optim.Adam(model.parameters(), lr=LR)
     
@@ -271,26 +285,27 @@ def train_model(train_videos, manifest, epochs=EPOCHS):
     return model
 
 
-def evaluate_model(model, test_videos, manifest):
+def evaluate_model(model, test_videos, manifest, use_flow=False):
     """
     Evaluate model on test videos using video-level aggregation.
-    
+
     Evaluation process:
         1. Run inference on all frames from test videos
         2. Group predictions by video (parent directory)
         3. Compute mean probability per video (aggregation)
         4. Calculate video-level AUC and accuracy
-    
+
     Args:
         model: Trained PyTorch model
         test_videos: List of video directory paths for testing
         manifest: Video manifest for label lookup
-    
+        use_flow: Whether the model was trained with optical flow
+
     Returns:
         Tuple of (auc, accuracy, num_videos)
         Note: auc may be None if only one class is present in test set
     """
-    test_ds = CrossGenDataset(test_videos, manifest)
+    test_ds = CrossGenDataset(test_videos, manifest, use_flow=use_flow)
     
     # Handle empty test set
     if len(test_ds) == 0:
@@ -348,7 +363,7 @@ def evaluate_model(model, test_videos, manifest):
 def main():
     """
     Run the complete cross-generator generalization experiment.
-    
+
     Experiment loop:
         For each generator G:
             1. Create train set: all real + synthetic (except G)
@@ -357,11 +372,17 @@ def main():
             4. Evaluate on test set
             5. Record results
     """
+    parser = argparse.ArgumentParser(description="Cross-generator generalization experiment")
+    parser.add_argument("--use-flow", action="store_true", help="Include optical flow (7 channels)")
+    args = parser.parse_args()
+    use_flow = args.use_flow
+
     print("\n" + "=" * 70)
     print("CROSS-GENERATOR GENERALIZATION EXPERIMENT")
     print("Leave-One-Generator-Out Training")
+    print(f"Mode: {'With Flow (7ch)' if use_flow else 'No Flow (5ch)'}")
     print("=" * 70)
-    
+
     # Set random seeds for reproducibility
     random.seed(42)
     torch.manual_seed(42)
@@ -404,11 +425,11 @@ def main():
         
         # Train model
         print(f"Training for {EPOCHS} epochs...")
-        model = train_model(train_videos, manifest, epochs=EPOCHS)
-        
+        model = train_model(train_videos, manifest, use_flow=use_flow, epochs=EPOCHS)
+
         # Evaluate
         print("Evaluating on held-out generator...")
-        auc, acc, n_videos = evaluate_model(model, test_videos, manifest)
+        auc, acc, n_videos = evaluate_model(model, test_videos, manifest, use_flow=use_flow)
         
         # Record results
         if auc is not None:
@@ -477,17 +498,19 @@ def main():
     # ==========================================================================
     out_dir = Path("results/cross_generator")
     out_dir.mkdir(parents=True, exist_ok=True)
-    
-    with open(out_dir / "results.json", "w") as f:
+
+    suffix = "_flow" if use_flow else ""
+    with open(out_dir / f"results{suffix}.json", "w") as f:
         json.dump({
             "experiment": "leave-one-generator-out",
+            "use_flow": use_flow,
             "epochs": EPOCHS,
             "results": results,
             "average_auc": float(np.mean(valid_aucs)) if valid_aucs else None,
             "std_auc": float(np.std(valid_aucs)) if valid_aucs else None
         }, f, indent=2)
-    
-    print(f"\nResults saved to {out_dir}/results.json")
+
+    print(f"\nResults saved to {out_dir}/results{suffix}.json")
     
     # ==========================================================================
     # LaTeX Table Output
