@@ -34,10 +34,15 @@ def find_video_dirs(root):
 # REAL VIDEOS
 # -----------------------------------------------------------
 real_root = os.path.join(FRAME_ROOT, "real")
+synthetic_root = os.path.join(FRAME_ROOT, "synthetic", "deepaction_v1")
 
+# Pexels lives under the deepaction_v1 tree on disk, but it is DeepAction's
+# real-video subset (matched-real baseline), not an AI generator — label it
+# as real. See docs/PIPELINE.md for the verification.
 real_subsets = [
     os.path.join(real_root, "kinetics_full"),
     os.path.join(real_root, "kinetics_mini"),
+    os.path.join(synthetic_root, "Pexels"),
 ]
 
 for subset in real_subsets:
@@ -56,13 +61,11 @@ for subset in real_subsets:
 # -----------------------------------------------------------
 # SYNTHETIC VIDEOS
 # -----------------------------------------------------------
-synthetic_root = os.path.join(FRAME_ROOT, "synthetic", "deepaction_v1")
-
-# Explicit list of known generators (from your directory listing)
+# Explicit list of known generators (from your directory listing).
+# "Pexels" is intentionally excluded — it's real footage, handled above.
 generators = [
     "BDAnimateDiffLightning",
     "CogVideoX5B",
-    "Pexels",
     "RunwayML",
     "StableDiffusion",
     "Veo",
