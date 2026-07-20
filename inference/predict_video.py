@@ -33,11 +33,13 @@ Output:
 import argparse
 import torch
 import torch.nn as nn
-import cv2
 import numpy as np
+import cv2
 from pathlib import Path
 import torchvision.models as models
 from tqdm import tqdm
+
+from preprocessing.features import build_frame_stack
 
 # =============================================================================
 # Configuration
@@ -76,117 +78,33 @@ def load_model(weights_path, in_channels):
 # =============================================================================
 # Feature Extraction
 # =============================================================================
-def compute_fft(gray):
-    """
-    Compute log-magnitude FFT spectrum from grayscale image.
-    
-    Args:
-        gray: Grayscale image normalized to [0, 1]
-    
-    Returns:
-        Log-magnitude FFT spectrum (centered)
-    """
-    f = np.fft.fftshift(np.fft.fft2(gray))
-    magnitude = np.log(np.abs(f) + 1e-8)
-    return magnitude.astype(np.float32)
-
-
-def compute_residual(gray):
-    """
-    Compute high-frequency residual using Laplacian filter.
-    
-    Args:
-        gray: Grayscale image normalized to [0, 1]
-    
-    Returns:
-        Laplacian residual map
-    """
-    residual = cv2.Laplacian(gray, cv2.CV_32F)
-    return residual
-
-
-def compute_optical_flow(prev_gray, curr_gray):
-    """
-    Compute optical flow between consecutive frames using Farneback method.
-    
-    Args:
-        prev_gray: Previous frame (grayscale, uint8)
-        curr_gray: Current frame (grayscale, uint8)
-    
-    Returns:
-        Flow array of shape [H, W, 2] (dx, dy)
-    """
-    flow = cv2.calcOpticalFlowFarneback(
-        prev_gray, curr_gray,
-        flow=None,
-        pyr_scale=0.5,
-        levels=3,
-        winsize=15,
-        iterations=3,
-        poly_n=5,
-        poly_sigma=1.2,
-        flags=0
-    )
-    return flow.astype(np.float32)
-
-
 def preprocess_frame(frame, prev_frame=None, use_flow=False, rgb_only=False):
     """
-    Preprocess a single frame and compute forensic features.
-    
-    Processing Pipeline:
-        1. Resize to 224x224
-        2. Normalize RGB to [0, 1]
-        3. Compute FFT and residual from grayscale
-        4. Optionally compute optical flow
-        5. Stack channels and convert to tensor
-    
+    Build the model-input tensor for a single frame.
+
+    Delegates the actual feature computation to
+    preprocessing.features.build_frame_stack, the same function the batch
+    preprocessing pipeline uses for training data — this is what keeps
+    inference-time features consistent with what the model was trained on
+    (same FFT/residual formulas, same native-resolution-then-resize order,
+    same flow convention).
+
     Args:
-        frame: BGR frame from OpenCV (uint8)
-        prev_frame: Previous frame for optical flow (optional)
+        frame: BGR frame from OpenCV (uint8), native resolution
+        prev_frame: immediately preceding raw BGR frame, native resolution
+            (required for optical flow)
         use_flow: Whether to compute optical flow
         rgb_only: Whether to use only RGB channels
-    
+
     Returns:
         Tensor of shape [1, C, 224, 224] ready for model input
     """
-    # Resize frame
-    frame_resized = cv2.resize(frame, (224, 224))
-    
-    # Convert to RGB and normalize
-    rgb = cv2.cvtColor(frame_resized, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
-    
-    if rgb_only:
-        # 3-channel mode
-        x = rgb
-    else:
-        # Compute grayscale for forensic features
-        gray = cv2.cvtColor(frame_resized, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
-        
-        # Compute FFT and residual
-        fft = compute_fft(gray)
-        residual = compute_residual(gray)
-        
-        # Resize features to match (they should already be 224x224)
-        fft = cv2.resize(fft, (224, 224))
-        residual = cv2.resize(residual, (224, 224))
-        
-        if use_flow and prev_frame is not None:
-            # Compute optical flow between previous and current frame
-            prev_gray = cv2.cvtColor(cv2.resize(prev_frame, (224, 224)), cv2.COLOR_BGR2GRAY)
-            curr_gray = cv2.cvtColor(frame_resized, cv2.COLOR_BGR2GRAY)
-            flow = compute_optical_flow(prev_gray, curr_gray)
-            
-            # 7-channel mode: RGB(3) + FFT(1) + Residual(1) + Flow(2)
-            x = np.concatenate([rgb, fft[..., None], residual[..., None], flow], axis=2)
-        else:
-            # 5-channel mode: RGB(3) + FFT(1) + Residual(1)
-            x = np.concatenate([rgb, fft[..., None], residual[..., None]], axis=2)
-    
+    x = build_frame_stack(frame, prev_frame_bgr=prev_frame, use_flow=use_flow, rgb_only=rgb_only)
+
     # Convert to PyTorch format: [H, W, C] -> [1, C, H, W]
     x = np.transpose(x, (2, 0, 1))
     x = torch.from_numpy(x).float().unsqueeze(0).to(DEVICE)
-    
+
     return x
 
 

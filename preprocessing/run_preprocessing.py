@@ -1,12 +1,10 @@
 import os
-from preprocessing.extract_frames import extract_frames
-from preprocessing.compute_fft import compute_fft
-from preprocessing.compute_residuals import compute_residuals
-from preprocessing.compute_optical_flow import compute_dense_flow  # NEW
+from preprocessing.features import extract_video_features
 
 REAL_VIDEOS_DIR = "data/real"
 SYNTHETIC_VIDEOS_DIR = "data/synthetic"
 FEATURES_DIR = "data/features"
+EVERY_N_FRAMES = 10  # representative-frame sampling stride for RGB/FFT/residual
 
 
 def process_directory(video_dir, label):
@@ -31,15 +29,10 @@ def process_directory(video_dir, label):
             flow_dir = os.path.join(FEATURES_DIR, "flow", label, rel_path, base_name)
 
             print(f"\nProcessing {video_path}")
-            os.makedirs(frame_dir, exist_ok=True)
-            os.makedirs(fft_dir, exist_ok=True)
-            os.makedirs(res_dir, exist_ok=True)
-            os.makedirs(flow_dir, exist_ok=True)
-
-            extract_frames(video_path, frame_dir)
-            compute_fft(frame_dir, fft_dir)
-            compute_residuals(frame_dir, res_dir)
-            compute_dense_flow(frame_dir, flow_dir)  # NEW
+            extract_video_features(
+                video_path, frame_dir, fft_dir, res_dir, flow_dir,
+                every_n_frames=EVERY_N_FRAMES,
+            )
 
 
 if __name__ == "__main__":

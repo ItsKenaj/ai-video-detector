@@ -1,0 +1,165 @@
+"""
+Shared feature-extraction functions used by both the offline batch
+preprocessing pipeline (preprocessing/run_preprocessing.py) and the
+inference path (inference/predict_video.py).
+
+Keeping this logic in exactly one place is what guarantees training and
+inference see features computed the same way (same scale, same resize
+order, same flow temporal baseline). See docs/PIPELINE.md for the
+rationale behind each choice here.
+"""
+
+import cv2
+import numpy as np
+from pathlib import Path
+
+FARNEBACK_PARAMS = dict(
+    pyr_scale=0.5,
+    levels=3,
+    winsize=15,
+    iterations=3,
+    poly_n=5,
+    poly_sigma=1.2,
+    flags=0,
+)
+
+
+def compute_fft(gray):
+    """
+    Log-magnitude FFT spectrum.
+
+    `gray` must be a raw uint8 grayscale image (0-255), at native
+    resolution — i.e. computed *before* any resize to the model's input
+    size. Resizing first changes the frequency content being measured.
+    """
+    f = np.fft.fft2(gray)
+    fshift = np.fft.fftshift(f)
+    return np.log(np.abs(fshift) + 1).astype(np.float32)
+
+
+def compute_residual(gray):
+    """
+    High-frequency residual map: original minus a Gaussian-blurred version.
+
+    `gray` must be raw uint8 grayscale at native resolution, for the same
+    reason as compute_fft.
+    """
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    return cv2.absdiff(gray, blurred).astype(np.float32)
+
+
+def compute_flow(prev_gray, curr_gray):
+    """
+    Dense Farneback optical flow between two CONSECUTIVE grayscale frames,
+    at native resolution, before either has been JPEG-encoded.
+
+    Farneback's params here (winsize=15 etc.) are tuned for small,
+    consecutive-frame displacements. Feeding it frames that are several
+    raw-video-frames apart, or that have already been through lossy JPEG
+    compression, both corrupt the resulting field — see docs/PIPELINE.md.
+    """
+    return cv2.calcOpticalFlowFarneback(prev_gray, curr_gray, None, **FARNEBACK_PARAMS).astype(np.float32)
+
+
+def resize_flow(flow, target_size):
+    """
+    Resize a (H, W, 2) flow field to `target_size` (w, h), rescaling the
+    dx/dy magnitudes by the resize ratio so displacement values stay
+    consistent with the new pixel grid.
+    """
+    orig_h, orig_w = flow.shape[:2]
+    target_w, target_h = target_size
+    resized = cv2.resize(flow, target_size, interpolation=cv2.INTER_AREA)
+    resized[..., 0] *= target_w / orig_w
+    resized[..., 1] *= target_h / orig_h
+    return resized
+
+
+def extract_video_features(video_path, frame_dir, fft_dir, res_dir, flow_dir, every_n_frames=10):
+    """
+    Decode a video once. For every `every_n_frames`-th raw frame:
+      - save the frame as JPEG (frame_dir) — unchanged from before
+      - compute + save FFT magnitude (fft_dir)
+      - compute + save residual map (res_dir)
+      - compute + save optical flow against the immediately preceding RAW
+        frame (flow_dir) — the flow's temporal baseline is always 1 raw
+        video frame, computed pre-JPEG-encoding, regardless of
+        `every_n_frames`.
+
+    The first sampled frame of a video has no preceding frame, so it gets
+    no flow file — matches prior behavior, and VideoSplitFrameDataset
+    already filters samples on flow-file existence.
+    """
+    frame_dir, fft_dir, res_dir, flow_dir = (Path(frame_dir), Path(fft_dir), Path(res_dir), Path(flow_dir))
+    for d in (frame_dir, fft_dir, res_dir, flow_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        print(f"Could not open video: {video_path}")
+        return
+
+    frame_idx = 0
+    saved = 0
+    prev_gray = None
+
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            break
+
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+
+        if frame_idx % every_n_frames == 0:
+            frame_name = f"frame_{saved:05d}"
+            cv2.imwrite(str(frame_dir / f"{frame_name}.jpg"), frame)
+            np.save(fft_dir / f"{frame_name}_fft.npy", compute_fft(gray))
+            np.save(res_dir / f"{frame_name}_residual.npy", compute_residual(gray))
+            if prev_gray is not None:
+                flow = compute_flow(prev_gray, gray)
+                np.save(flow_dir / f"{frame_name}_flow.npy", flow)
+            saved += 1
+
+        prev_gray = gray
+        frame_idx += 1
+
+    cap.release()
+    print(f"Extracted {saved} frames (+features) from {video_path} -> {frame_dir}")
+
+
+def build_frame_stack(frame_bgr, prev_frame_bgr=None, use_flow=False, rgb_only=False, target_size=(224, 224)):
+    """
+    Build the unnormalized (H, W, C) feature stack for a single frame, for
+    use at inference time. Mirrors extract_video_features's per-frame logic
+    exactly (same FFT/residual formulas, same native-resolution-then-resize
+    order, same flow convention) so inference sees the same features
+    training was computed on. Normalization (z-score) is applied by the
+    caller using the stats saved by preprocessing/compute_normalization_stats.py.
+
+    Args:
+        frame_bgr: current frame, BGR uint8, native resolution
+        prev_frame_bgr: immediately preceding raw frame, BGR uint8, native
+            resolution (required if use_flow=True)
+        use_flow: include the 2-channel flow field
+        rgb_only: return only the 3-channel RGB stack
+        target_size: (w, h) to resize all channels to
+
+    Returns:
+        np.ndarray of shape (target_h, target_w, C), float32
+    """
+    rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+    rgb = cv2.resize(rgb, target_size, interpolation=cv2.INTER_AREA)
+
+    if rgb_only:
+        return rgb
+
+    gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+    fft = cv2.resize(compute_fft(gray), target_size, interpolation=cv2.INTER_AREA)
+    res = cv2.resize(compute_residual(gray), target_size, interpolation=cv2.INTER_AREA)
+
+    if use_flow and prev_frame_bgr is not None:
+        prev_gray = cv2.cvtColor(prev_frame_bgr, cv2.COLOR_BGR2GRAY)
+        flow = resize_flow(compute_flow(prev_gray, gray), target_size)
+        return np.concatenate([rgb, fft[..., None], res[..., None], flow], axis=2)
+
+    return np.concatenate([rgb, fft[..., None], res[..., None]], axis=2)
