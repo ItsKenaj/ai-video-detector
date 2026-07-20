@@ -39,6 +39,8 @@ from pathlib import Path
 from PIL import Image
 import cv2
 
+from preprocessing.features import resize_flow
+
 
 class VideoSplitFrameDataset(Dataset):
     """
@@ -178,7 +180,10 @@ class VideoSplitFrameDataset(Dataset):
             if self.use_flow and flow_path.exists():
                 # 7-channel mode: RGB(3) + FFT(1) + Residual(1) + Flow(2)
                 flow = np.load(flow_path).astype(np.float32)
-                flow = cv2.resize(flow, (224, 224), interpolation=cv2.INTER_AREA)
+                # resize_flow rescales dx/dy magnitudes by the resize ratio,
+                # unlike a plain cv2.resize which would leave displacement
+                # values inconsistent with the new pixel grid.
+                flow = resize_flow(flow, (224, 224))
                 x = np.concatenate([rgb, fft[..., None], res[..., None], flow], axis=2)
             else:
                 # 5-channel mode: RGB(3) + FFT(1) + Residual(1)
