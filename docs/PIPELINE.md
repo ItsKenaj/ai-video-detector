@@ -1,0 +1,161 @@
+# Pipeline notes: optical flow branch + data integrity fixes
+
+This is a living document tracking why the pipeline looks the way it does after the
+flow-branch diagnosis and fix pass. It's meant to be the reference for phase 3 (web
+service), so both the "why" and the current shape of things are recorded here, not
+just in commit messages.
+
+## Background: why any of this changed
+
+The optical flow branch (RGB+FFT+Residual+Flow, 7 channels) measurably degraded model
+performance relative to the 5-channel baseline (RGB+FFT+Residual): AUC 0.950 vs 0.979,
+accuracy 0.774 vs 0.903 (numbers as of the original README, before this fix pass — see
+"Re-validation" below for what changes after the fixes). Tracing the flow branch's
+code path end-to-end turned up several compounding bugs, plus two more found while
+tracing the pipeline as a whole. This doc records each one, the fix, and where to look
+in the code.
+
+## 1. Flow's temporal sampling and lossy-encoding order
+
+**Problem:** `extract_frames.py` (now retired, see below) sampled every 10th raw video
+frame and saved it as JPEG. The old `compute_optical_flow.py` then ran Farneback flow
+on those already-JPEG-encoded, 10-frames-apart images. Farneback's tuning (`winsize=15`
+etc.) assumes small, consecutive-frame displacements; at a 10-frame gap it's
+estimating large displacements from lossy input, which both destroys subtle
+frame-to-frame motion cues and injects JPEG-compression noise into the flow field.
+
+**Fix:** `preprocessing/features.py::extract_video_features` decodes the video once
+and computes flow between the currently-sampled frame and the raw frame immediately
+preceding it, **before** either is JPEG-encoded. The representative-frame sampling
+stride (`every_n_frames`, still 10 by default) is unchanged for RGB/FFT/residual; only
+flow's temporal baseline changed, to always be 1 raw frame. One flow `.npy` is still
+saved per sampled frame (the first frame of a video has no preceding frame, so it gets
+no flow file — unchanged from before, and `VideoSplitFrameDataset` already filters on
+flow-file existence).
+
+## 2. Flow resize-magnitude bug
+
+**Problem:** Flow fields were resized to 224x224 with a plain `cv2.resize`, which
+resamples the array but does not rescale the dx/dy *values* — so after resizing, a
+flow field's displacement numbers were still expressed in the original image's pixel
+units while sitting on a different-sized grid.
+
+**Fix:** `preprocessing/features.py::resize_flow` rescales dx/dy by the resize ratio.
+Used everywhere a flow field is resized: `training/dataset_loader.py`,
+`training/cross_generator_experiment.py`, and `preprocessing/features.py::build_frame_stack`
+(inference path).
+
+## 3. No per-channel normalization before fusion
+
+**Problem:** RGB was normalized to `[0,1]`; FFT (raw log-magnitude), residual (raw
+0-255 diff), and flow (raw signed pixel displacement) were not normalized at all, then
+all channels were concatenated and fed into a **randomly-initialized** `Conv2d(C, 64,
+...)` (the ResNet18 conv1 is always re-initialized when `C != 3`). With no
+normalization, whichever channel has the largest raw scale — flow, since it measures
+real-world pixel displacement — can dominate this layer's early gradients regardless
+of whether it carries useful signal.
+
+**Fix:** `preprocessing/compute_normalization_stats.py` computes per-channel mean/std
+over the **training split only**, after the same resize-to-224 step used everywhere
+else, and writes `splits/normalization_stats.json`. `features.normalize_stack` applies
+z-score normalization uniformly to whatever channels are present (3, 5, or 7).
+`training/dataset_loader.py`, `inference/predict_video.py`, and
+`training/cross_generator_experiment.py` all load these stats and apply them the same
+way. Flow is still the full 2-channel `(dx, dy)` field — normalization changes scale,
+not what information the channel carries.
+
+Run `python -m preprocessing.compute_normalization_stats` after `create_splits.py`
+and before training. It must be re-run any time the training split changes (including
+when the dataset is expanded later).
+
+## 4. Data integrity: Pexels mislabeled as synthetic
+
+**Problem:** `scripts/build_video_manifest.py` treated every video under
+`data/features/frames/synthetic/deepaction_v1/Pexels` as label=1 (synthetic),
+generator="Pexels". Per the DeepAction dataset card
+(huggingface.co/datasets/faridlab/deepaction_v1), Pexels is DeepAction's real-video
+subset (the matched-real baseline), not a generator. This wasn't flow-specific — it
+corrupted every model's train/val/test labels.
+
+**Fix:** Pexels videos are now folded into the real-video manifest entries
+(`label: 0, generator: "real"`), alongside the Kinetics subsets. Physical file
+location on disk is unchanged; only the manifest's label/generator fields changed.
+
+## 5. Generator-stratified splits
+
+**Problem:** `scripts/create_splits.py` stratified only by real/synthetic label. The
+synthetic pool was split as one group, so it was down to chance whether every
+generator was proportionally represented in train/val/test — a route by which flow's
+degradation could have been (partly) a generator-mix artifact rather than a property
+of flow itself.
+
+**Fix:** Each generator's videos are now split independently at the same train/val/test
+ratios, then combined, so every split gets proportional coverage of every generator.
+This complements — doesn't replace — the already-completed
+`single_generator_experiment.py` runs, which showed flow hurts even holding generator
+diversity fixed (see "What we already knew" below).
+
+## 6. Train/serve feature skew
+
+**Problem:** `inference/predict_video.py` reimplemented FFT, residual, and flow
+computation independently of the training pipeline, and diverged in three ways:
+residual used a Laplacian filter instead of training's Gaussian-blur absdiff; FFT was
+computed on a `[0,1]`-normalized grayscale image instead of training's raw 0-255
+grayscale (different numeric scale); and frames were resized to 224x224 *before*
+computing FFT/residual/flow, instead of at native resolution with resize as the last
+step. Whatever the model learned from training-time features, inference was feeding it
+something numerically different.
+
+**Fix:** `preprocessing/features.py` is now the single source of truth for
+`compute_fft`, `compute_residual`, `compute_flow`, and `resize_flow`, used by both
+`preprocessing/run_preprocessing.py` (training data) and `inference/predict_video.py`
+(via `build_frame_stack`). `extract_frames.py`, `compute_fft.py`, `compute_residuals.py`,
+and `compute_optical_flow.py` were removed — nothing else imported them.
+
+## 7. cross_generator_experiment.py's dead flow flag
+
+**Problem:** `CrossGenDataset` accepted `use_flow` and filtered samples on flow-file
+existence, but `__getitem__` never actually loaded or concatenated flow — it always
+built a 5-channel tensor. `train_model` also hardcoded `in_channels=5`. Any
+"cross-generation + flow" numbers produced by this script weren't testing flow at all.
+
+**Fix:** `CrossGenDataset.__getitem__` now loads and rescales flow
+(`features.resize_flow`) and applies normalization (`features.normalize_stack`) when
+`use_flow=True`; `get_model`/`train_model`/`evaluate_model` use the correct
+`in_channels`; a `--use-flow` CLI flag threads through to the saved results file
+(`results/cross_generator/results_flow.json` vs `results.json`).
+
+## What we already knew before this pass
+
+`training/single_generator_experiment.py` (train on one generator, test on all others)
+already showed flow hurts even in a single-generator setting: -1.2% AUC in the
+multi-generator split, -7.4% in the single-generator split (see `poster/main.tex`).
+This is why the generator-confound hypothesis was deprioritized relative to the
+preprocessing/scale-mismatch fixes above — flow was already shown to hurt independent
+of generator mixing.
+
+## Explicitly deferred
+
+- **Flow representation** (e.g. collapsing to magnitude-only, or adding a
+  temporal-consistency channel) is deliberately not changed in this pass. The 2-channel
+  `(dx, dy)` field preserves motion *direction*, which is where an "unnatural motion"
+  signal would most plausibly live (a generator producing locally incoherent motion
+  looks identical to smooth panning under magnitude alone). Representation changes are
+  only worth exploring if flow still underperforms after the fixes above — otherwise
+  we can't tell which change actually helped.
+- **Dataset expansion** — a separate, user-driven future step. Nothing above hardcodes
+  assumptions about dataset size; manifest, splits, and normalization stats are all
+  recomputed from whatever data exists at run time.
+
+## Re-validation (fill in once re-run)
+
+To be filled in with real numbers once the corrected pipeline is re-run end to end
+(preprocessing → manifest → splits → normalization stats → train_baseline 5ch/7ch →
+single_generator_experiment → cross_generator_experiment → evaluate_videos →
+generate_ablation_table). No estimated numbers belong in this section — only logged
+results.
+
+| Model | Channels | AUC | Accuracy |
+|-------|----------|-----|----------|
+| ResNet18 (RGB+FFT+Res) | 5 | _pending re-run_ | _pending re-run_ |
+| ResNet18 (+Flow) | 7 | _pending re-run_ | _pending re-run_ |
