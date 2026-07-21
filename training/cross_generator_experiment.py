@@ -52,7 +52,11 @@ from preprocessing.features import resize_flow, normalize_stack, load_normalizat
 # =============================================================================
 # Configuration
 # =============================================================================
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+DEVICE = (
+    "cuda" if torch.cuda.is_available()
+    else "mps" if torch.backends.mps.is_available()
+    else "cpu"
+)
 EPOCHS = 3      # Fewer epochs for faster experiments (7 models to train)
 BATCH_SIZE = 16
 LR = 1e-4       # Learning rate for Adam optimizer

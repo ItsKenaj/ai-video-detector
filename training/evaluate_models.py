@@ -7,7 +7,11 @@ from sklearn.metrics import roc_auc_score
 from dataset_loader import FrameFeatureDataset
 import torchvision.models as models
 
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+DEVICE = (
+    "cuda" if torch.cuda.is_available()
+    else "mps" if torch.backends.mps.is_available()
+    else "cpu"
+)
 
 
 def load_model(weights_path, in_channels):

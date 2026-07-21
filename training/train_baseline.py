@@ -41,7 +41,11 @@ from training.dataset_loader import VideoSplitFrameDataset
 # =============================================================================
 # Configuration
 # =============================================================================
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+DEVICE = (
+    "cuda" if torch.cuda.is_available()
+    else "mps" if torch.backends.mps.is_available()
+    else "cpu"
+)
 EPOCHS = 5
 BATCH_SIZE = 16
 LR = 1e-4  # Learning rate for Adam optimizer

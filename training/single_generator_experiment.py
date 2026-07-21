@@ -47,7 +47,11 @@ import cv2
 # =============================================================================
 # Configuration
 # =============================================================================
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+DEVICE = (
+    "cuda" if torch.cuda.is_available()
+    else "mps" if torch.backends.mps.is_available()
+    else "cpu"
+)
 EPOCHS = 5
 BATCH_SIZE = 16
 LR = 1e-4

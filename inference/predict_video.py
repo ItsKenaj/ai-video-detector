@@ -44,7 +44,11 @@ from preprocessing.features import build_frame_stack, normalize_stack, load_norm
 # =============================================================================
 # Configuration
 # =============================================================================
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+DEVICE = (
+    "cuda" if torch.cuda.is_available()
+    else "mps" if torch.backends.mps.is_available()
+    else "cpu"
+)
 DEFAULT_MODEL = "resnet18.pt"
 
 
