@@ -147,15 +147,37 @@ of generator mixing.
   assumptions about dataset size; manifest, splits, and normalization stats are all
   recomputed from whatever data exists at run time.
 
-## Re-validation (fill in once re-run)
+## Re-validation
 
-To be filled in with real numbers once the corrected pipeline is re-run end to end
-(preprocessing → manifest → splits → normalization stats → train_baseline 5ch/7ch →
-single_generator_experiment → cross_generator_experiment → evaluate_videos →
-generate_ablation_table). No estimated numbers belong in this section — only logged
-results.
+Re-run end to end on 2026-07-21 with the fixes above (preprocessing → manifest →
+splits → normalization stats → train_baseline 5ch/7ch → evaluate_videos →
+generate_ablation_table), on the same-size dataset as the original README
+(`--n-real 100 --per-source 15`, 205 videos total after Pexels relabeling: 115 real /
+90 synthetic across 6 generators). Video-level test-split results, from
+`results/ablation_results.json`:
 
 | Model | Channels | AUC | Accuracy |
 |-------|----------|-----|----------|
-| ResNet18 (RGB+FFT+Res) | 5 | _pending re-run_ | _pending re-run_ |
-| ResNet18 (+Flow) | 7 | _pending re-run_ | _pending re-run_ |
+| ResNet18 (RGB+FFT+Res) | 5 | 0.9383 | 0.7500 |
+| ResNet18 (RGB+FFT+Res+Flow) | 7 | 0.9290 | 0.8056 |
+
+For comparison, the original (pre-fix) numbers from the README were AUC 0.979 (5ch) vs
+0.950 (7ch), accuracy 0.903 vs 0.774 — a 12.9-point accuracy gap. After the fixes, the
+gap is +5.6 points in flow's favor on accuracy, and -0.9 points on AUC (essentially
+noise on a 36-video test split, 18 of them synthetic).
+
+**Reading this carefully:** absolute AUC/accuracy also dropped for the 5ch baseline
+relative to the original README (0.979 → 0.938 AUC), not just for flow. That's expected
+and not a regression: the test set composition changed (Pexels moved from "synthetic"
+to "real", and splits are now generator-stratified), so this run isn't directly
+comparable video-for-video to the original — it's a fresh split. The meaningful
+comparison is 5ch vs 7ch *within this run*, which is what changed dramatically: flow
+went from clearly hurting (-2.9 AUC points, -12.9 accuracy points) to roughly
+even/favorable (-0.9 AUC points, +5.6 accuracy points) on the same corrected pipeline.
+
+This doesn't yet prove flow is a net positive — the test set is small (36 videos), so
+neither direction should be treated as conclusive. But it's consistent with the
+diagnosis: most of flow's original degradation looks like it came from the
+preprocessing/scale-mismatch bugs, not from flow being fundamentally unsuitable as a
+signal. Larger-dataset re-validation (once the dataset is expanded) is the next real
+test of that.
