@@ -145,6 +145,36 @@ to the pre-fix stats. Existing checkpoints/results are unaffected — this only 
 where the resize happens, not what it produces. Shrank `data/features` from 122GB to
 **4.8GB** for the same 205 videos.
 
+## 9. Dataset expansion: VidProM + GenVideo-100K
+
+Beyond DeepAction v1's 6 generators, added 10 more generators (15 videos each) from
+two sources, chosen for having zero name-overlap with DeepAction's generators and
+being directly downloadable (unlike GenVidBench, whose HF viewer was broken at the
+time, or TrueVision, which has no public download):
+
+- **VidProM** ([WenhaoWang/VidProM](https://huggingface.co/datasets/WenhaoWang/VidProM)):
+  ModelScope, Pika, Text2VideoZero, VideoCrafter2, OpenSora. Mixed licenses per
+  generator — CC BY-NC 4.0 (Pika-derived), Apache (VideoCrafter2), CreativeML Open
+  RAIL-M (ModelScope), per the dataset's own documentation.
+- **GenVideo-100K** ([cccnju/GenVideo-100K](https://modelscope.cn/datasets/cccnju/GenVideo-100K)
+  on ModelScope, not HF): Latte, SVD, ZeroScope, SEINE, DynamicCrafter. Each video
+  inherits its original generator's license (not separately re-licensed by GenVideo).
+
+Both sources only host videos inside large (2-32GB) tar/tar.gz archives with no
+per-video download endpoint. `preprocessing/download_extra_datasets.py` streams each
+archive over HTTP and extracts videos via `tarfile`'s streaming mode
+(`mode="r|*"`), stopping the read as soon as enough valid videos are saved instead of
+downloading the full archive.
+
+Real videos were also scaled up proportionally (100 → 225 Kinetics clips via the
+existing `download_datasets.py --n-real`) to keep the real:synthetic ratio balanced
+after adding 150 new synthetic videos.
+
+Licensing note for phase 3: training a classifier on these videos isn't a
+redistribution concern, but if the web service ever surfaces sample clips publicly,
+the CC BY-NC (non-commercial) terms on some VidProM-derived videos would need
+respecting.
+
 ## What we already knew before this pass
 
 `training/single_generator_experiment.py` (train on one generator, test on all others)
@@ -199,5 +229,34 @@ This doesn't yet prove flow is a net positive — the test set is small (36 vide
 neither direction should be treated as conclusive. But it's consistent with the
 diagnosis: most of flow's original degradation looks like it came from the
 preprocessing/scale-mismatch bugs, not from flow being fundamentally unsuitable as a
-signal. Larger-dataset re-validation (once the dataset is expanded) is the next real
-test of that.
+signal. Larger-dataset re-validation (below) is the next real test of that.
+
+### Re-validation on the expanded dataset (16 generators)
+
+Re-run again on 2026-07-23 after expanding the dataset (see "Dataset expansion"
+below): 480 videos, 240 real / 240 synthetic across 16 generators (the original 6 from
+DeepAction v1, plus 10 new ones — 15 videos each — from VidProM and GenVideo-100K).
+Video-level test-split results (84 test videos):
+
+| Model | Channels | AUC | Accuracy |
+|-------|----------|-----|----------|
+| ResNet18 (RGB+FFT+Res) | 5 | 0.8281 | 0.7262 |
+| ResNet18 (RGB+FFT+Res+Flow) | 7 | 0.7383 | 0.5309 |
+
+**This reverses the previous finding**: flow now hurts by -9.0 AUC points and -19.5
+accuracy points — a bigger gap than even the original (pre-fix) README numbers. Report
+this honestly rather than picking whichever run supports the earlier hypothesis:
+
+- The 205-video result (flow roughly even/favorable) was likely partly noise from a
+  36-video test split, as flagged above.
+- But the reversal on more data, not less, also means it isn't simply "more data fixes
+  it." A plausible explanation: the 10 new generators are far more heterogeneous in
+  motion/resolution/style than DeepAction's set, each represented by only 15 videos.
+  That's a harder generalization problem for any branch, but flow — which is sensitive
+  to exact motion characteristics — may be disproportionately hurt by thin,
+  high-variance per-generator coverage, relative to FFT/residual features that likely
+  vary less across generators.
+- Both real numbers are now on record. The honest conclusion at this point is: flow's
+  degradation is not fully explained by the preprocessing/scale bugs fixed in this
+  pass — something about generator diversity or per-generator sample size still hurts
+  it, and that needs its own investigation before deciding flow's fate for phase 2.
