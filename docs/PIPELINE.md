@@ -125,6 +125,26 @@ built a 5-channel tensor. `train_model` also hardcoded `in_channels=5`. Any
 `in_channels`; a `--use-flow` CLI flag threads through to the saved results file
 (`results/cross_generator/results_flow.json` vs `results.json`).
 
+## 8. Feature storage size (found during dataset expansion)
+
+**Problem:** `extract_video_features` computed FFT/residual/flow at native frame
+resolution (correctly — see item 1/6) but then saved them to disk at that same native
+resolution, only resizing down to 224x224 at load time (`dataset_loader.py`,
+`predict_video.py`). For a 205-video dataset this meant `data/features` grew to
+**122GB** (a single FFT array at 720x1280 float32 is ~3.7MB; with ~4400 sampled frames
+across fft/residual/flow that adds up fast). This surfaced as a hard blocker when
+trying to expand the dataset — only 17GB of disk was left.
+
+**Fix:** `preprocessing/features.py::extract_video_features` now resizes FFT/residual
+(`cv2.resize`) and flow (`resize_flow`, so magnitudes stay correctly rescaled) down to
+`STORAGE_SIZE` (224x224) immediately before saving. This is mathematically identical
+to resizing at load time — same resize call, just moved earlier, with no lossy step in
+between — verified numerically identical on a sample frame, and confirmed by
+recomputing `normalization_stats.json` after regenerating all features: byte-identical
+to the pre-fix stats. Existing checkpoints/results are unaffected — this only changes
+where the resize happens, not what it produces. Shrank `data/features` from 122GB to
+**4.8GB** for the same 205 videos.
+
 ## What we already knew before this pass
 
 `training/single_generator_experiment.py` (train on one generator, test on all others)

@@ -18,6 +18,16 @@ from pathlib import Path
 # the concatenation order in build_frame_stack / dataset_loader.py.
 CHANNEL_NAMES = ["r", "g", "b", "fft", "residual", "flow_x", "flow_y"]
 
+# On-disk storage size for FFT/residual/flow arrays. FFT/residual are
+# computed at native frame resolution (see compute_fft/compute_residual
+# docstrings — that's required for correct frequency content), then
+# resized down to this size before saving. Storing at native resolution
+# instead (e.g. 720x1280 float32, ~3.7MB per FFT frame) blew up disk usage
+# to ~30x what's needed; resizing here is mathematically identical to
+# resizing at load time (same cv2.resize/resize_flow call, just earlier),
+# so it doesn't change any numbers, only storage.
+STORAGE_SIZE = (224, 224)
+
 FARNEBACK_PARAMS = dict(
     pyr_scale=0.5,
     levels=3,
@@ -118,10 +128,15 @@ def extract_video_features(video_path, frame_dir, fft_dir, res_dir, flow_dir, ev
         if frame_idx % every_n_frames == 0:
             frame_name = f"frame_{saved:05d}"
             cv2.imwrite(str(frame_dir / f"{frame_name}.jpg"), frame)
-            np.save(fft_dir / f"{frame_name}_fft.npy", compute_fft(gray))
-            np.save(res_dir / f"{frame_name}_residual.npy", compute_residual(gray))
+
+            fft = cv2.resize(compute_fft(gray), STORAGE_SIZE, interpolation=cv2.INTER_AREA)
+            np.save(fft_dir / f"{frame_name}_fft.npy", fft)
+
+            res = cv2.resize(compute_residual(gray), STORAGE_SIZE, interpolation=cv2.INTER_AREA)
+            np.save(res_dir / f"{frame_name}_residual.npy", res)
+
             if prev_gray is not None:
-                flow = compute_flow(prev_gray, gray)
+                flow = resize_flow(compute_flow(prev_gray, gray), STORAGE_SIZE)
                 np.save(flow_dir / f"{frame_name}_flow.npy", flow)
             saved += 1
 
