@@ -38,9 +38,13 @@ einops==0.8.1
 
 # ===== Hugging Face datasets =====
 datasets==2.14.6
-pyarrow>=15.0.0
+# NOTE: pyarrow>=15 removed pa.PyExtensionType, which datasets==2.14.6
+# still imports at module load time — pin below 15 or `import datasets`
+# fails outright. Encountered and fixed during the dataset-expansion pass.
+pyarrow==14.0.2
 multiprocess==0.70.15
 dill==0.3.7
+modelscope==1.37.1
 
 # ===== Visualization (headless) =====
 matplotlib==3.9.2

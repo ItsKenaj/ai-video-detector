@@ -34,16 +34,17 @@ def find_video_dirs(root):
 # REAL VIDEOS
 # -----------------------------------------------------------
 real_root = os.path.join(FRAME_ROOT, "real")
-synthetic_root = os.path.join(FRAME_ROOT, "synthetic", "deepaction_v1")
+synthetic_root = os.path.join(FRAME_ROOT, "synthetic")
 
-# Pexels lives under the deepaction_v1 tree on disk, but it is DeepAction's
-# real-video subset (matched-real baseline), not an AI generator — label it
-# as real. See docs/PIPELINE.md for the verification.
+# (source, generator) pairs that are actually real footage, not AI-generated,
+# despite living under a synthetic-source's directory tree. Pexels is
+# DeepAction v1's matched-real baseline, not a generator — see docs/PIPELINE.md.
+REAL_EXCEPTIONS = {("deepaction_v1", "Pexels")}
+
 real_subsets = [
     os.path.join(real_root, "kinetics_full"),
     os.path.join(real_root, "kinetics_mini"),
-    os.path.join(synthetic_root, "Pexels"),
-]
+] + [os.path.join(synthetic_root, source, gen) for source, gen in REAL_EXCEPTIONS]
 
 for subset in real_subsets:
     if not os.path.isdir(subset):
@@ -61,30 +62,34 @@ for subset in real_subsets:
 # -----------------------------------------------------------
 # SYNTHETIC VIDEOS
 # -----------------------------------------------------------
-# Explicit list of known generators (from your directory listing).
-# "Pexels" is intentionally excluded — it's real footage, handled above.
-generators = [
-    "BDAnimateDiffLightning",
-    "CogVideoX5B",
-    "RunwayML",
-    "StableDiffusion",
-    "Veo",
-    "VideoPoet"
-]
+# Walk every source under data/features/frames/synthetic/ (deepaction_v1,
+# vidprom, genvideo, or any future addition) and treat each of its
+# subdirectories as a generator name, so adding a new source is just a
+# matter of dropping videos under a new data/synthetic/<source>/<generator>/
+# folder — no edit needed here.
+if os.path.isdir(synthetic_root):
+    for source in sorted(os.listdir(synthetic_root)):
+        source_path = os.path.join(synthetic_root, source)
+        if not os.path.isdir(source_path):
+            continue
 
-for gen in generators:
-    gen_path = os.path.join(synthetic_root, gen)
-    if not os.path.isdir(gen_path):
-        continue
+        for gen in sorted(os.listdir(source_path)):
+            if (source, gen) in REAL_EXCEPTIONS:
+                continue  # handled as real, above
 
-    video_dirs = find_video_dirs(gen_path)
-    for vd in video_dirs:
-        manifest.append({
-            "video_id": vd,
-            "label": 1,
-            "generator": gen,
-            "num_frames": len([f for f in os.listdir(vd) if f.endswith(".jpg")]),
-        })
+            gen_path = os.path.join(source_path, gen)
+            if not os.path.isdir(gen_path):
+                continue
+
+            video_dirs = find_video_dirs(gen_path)
+            for vd in video_dirs:
+                manifest.append({
+                    "video_id": vd,
+                    "label": 1,
+                    "generator": gen,
+                    "source": source,
+                    "num_frames": len([f for f in os.listdir(vd) if f.endswith(".jpg")]),
+                })
 
 
 # -----------------------------------------------------------
