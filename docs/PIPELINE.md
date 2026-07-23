@@ -260,3 +260,59 @@ this honestly rather than picking whichever run supports the earlier hypothesis:
   degradation is not fully explained by the preprocessing/scale bugs fixed in this
   pass — something about generator diversity or per-generator sample size still hurts
   it, and that needs its own investigation before deciding flow's fate for phase 2.
+
+### Investigating the reversal: checkpoint selection was a real confound
+
+Digging into the 16-generator result with a per-generator accuracy breakdown (5ch vs
+7ch on the test split) turned up something unrelated to generator diversity:
+`train_baseline.py` had **no best-checkpoint selection** — it always saved whatever the
+*last* epoch's weights were. The training logs for both models showed non-monotonic
+validation AUC (a small-dataset noisy-optimization signature), and epoch 5 was not the
+best epoch for either model:
+
+```
+5ch:  epoch1 0.895  epoch2 0.952  epoch3 0.888  epoch4 0.922  epoch5 0.908  (saved)
+7ch:  epoch1 0.895  epoch2 0.914  epoch3 0.912  epoch4 0.857  epoch5 0.871  (saved)
+```
+
+The per-generator breakdown at last-epoch checkpoints also showed a suspicious pattern:
+*every single generator* — including original DeepAction ones like RunwayML and
+CogVideoX5B that scored fine in the 205-video run — got worse or flat with flow, and
+the 7ch model's mean predicted score for `real` videos dropped to 0.065 (very
+confidently real) while every synthetic generator's score also dropped. That's a
+global bias shift, not a per-generator generalization failure, which doesn't fit a
+"new generators are harder" story.
+
+**Fix**: added best-validation-AUC checkpoint tracking to `train_baseline.py` (saves
+whichever epoch scored best on validation, not just the last one). Re-running both
+models and re-evaluating:
+
+| Model | Channels | AUC | Accuracy |
+|-------|----------|-----|----------|
+| ResNet18 (RGB+FFT+Res), best-epoch | 5 | 0.8038 | 0.6667 |
+| ResNet18 (RGB+FFT+Res+Flow), best-epoch | 7 | 0.7395 | 0.6173 |
+
+The gap shrank substantially — from -9.0 AUC / -19.5 accuracy points (last-epoch
+checkpoints) to **-6.4 AUC / -5.0 accuracy points** (best-epoch checkpoints). Checkpoint
+selection explains a large fraction of the apparent reversal, but not all of it — a
+real gap remains.
+
+Re-running the per-generator breakdown on the best-epoch checkpoints shows a much more
+mixed pattern than before: some new-source generators actually improved with flow
+(ZeroScope, ModelScope: +0.33 accuracy each), most others got worse or stayed flat
+across both old and new generators, with no clean split between "original DeepAction
+generators" and "new VidProM/GenVideo generators." **With only 3 test videos per
+generator, this breakdown is too small-sample to support a specific causal story** (a
+single flipped video moves a generator's accuracy by 33 points) — it would take a
+larger test set per generator to say anything confident about *which* generators drive
+the remaining gap, let alone why.
+
+**Where this leaves things:** the checkpoint-selection bug was a real, meaningful
+confound (not specific to flow — it affects every model trained with this script) and
+should stay fixed regardless of flow's fate. The remaining -6.4 AUC / -5.0 accuracy gap
+is smaller than originally reported but still real, and isn't yet explained by anything
+found in this codebase — it's not clearly generator-specific, and the earlier
+preprocessing/scale-mismatch fixes were already applied before this dataset expansion.
+Next step, if pursued: either a larger per-generator test set to get a reliable
+per-generator breakdown, or literature review on how other AI-video-detection work
+handles temporal/motion features across generator-diverse datasets (see below).
