@@ -27,6 +27,7 @@ Output:
 =============================================================================
 """
 
+import copy
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
@@ -145,6 +146,8 @@ def train(use_flow=False, rgb_only=False):
 
     # Track metrics across epochs
     train_losses, val_losses, val_aucs = [], [], []
+    best_auc = -1.0
+    best_state = None
 
     # =========================================================================
     # Training Loop
@@ -204,6 +207,17 @@ def train(use_flow=False, rgb_only=False):
 
         print(f"Epoch {epoch+1}/{EPOCHS} | Train Loss: {train_loss:.4f} | "
               f"Val Loss: {val_loss:.4f} | AUC: {auc:.3f}")
+
+        # Track the best-validation-AUC epoch's weights. Training loss keeps
+        # dropping every epoch (see logs), but val AUC is non-monotonic on
+        # this dataset size — saving only the last epoch's weights means the
+        # final checkpoint isn't necessarily the best one seen.
+        if auc > best_auc:
+            best_auc = auc
+            best_state = copy.deepcopy(model.state_dict())
+
+    print(f"\nBest validation AUC: {best_auc:.3f} (epoch {val_aucs.index(best_auc) + 1}/{EPOCHS})")
+    model.load_state_dict(best_state)
 
     # =========================================================================
     # Save Checkpoint and Plot
