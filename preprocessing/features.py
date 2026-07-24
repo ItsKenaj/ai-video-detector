@@ -28,6 +28,19 @@ CHANNEL_NAMES = ["r", "g", "b", "fft", "residual", "flow_x", "flow_y"]
 # so it doesn't change any numbers, only storage.
 STORAGE_SIZE = (224, 224)
 
+# Reference frame rate flow displacement is normalized to. Real videos in
+# this dataset run ~24-28fps while synthetic sources range from ~7-24fps;
+# since flow measures displacement across one native-frame gap, a 7fps
+# source's per-frame gap covers ~4x more real-world time than a 25fps
+# source's, so raw flow magnitude is confounded with each source's native
+# fps rather than reflecting actual motion speed. Scaling by
+# (native_fps / FLOW_REFERENCE_FPS) puts every source's flow on a
+# comparable real-world-time basis. See docs/PIPELINE.md for how this was
+# found (a known failure mode in motion-based AI-video-detection
+# literature: detectors learning fps/frame-rate dataset artifacts instead
+# of genuine motion anomalies).
+FLOW_REFERENCE_FPS = 25.0
+
 FARNEBACK_PARAMS = dict(
     pyr_scale=0.5,
     levels=3,
@@ -63,7 +76,7 @@ def compute_residual(gray):
     return cv2.absdiff(gray, blurred).astype(np.float32)
 
 
-def compute_flow(prev_gray, curr_gray):
+def compute_flow(prev_gray, curr_gray, fps):
     """
     Dense Farneback optical flow between two CONSECUTIVE grayscale frames,
     at native resolution, before either has been JPEG-encoded.
@@ -72,8 +85,17 @@ def compute_flow(prev_gray, curr_gray):
     consecutive-frame displacements. Feeding it frames that are several
     raw-video-frames apart, or that have already been through lossy JPEG
     compression, both corrupt the resulting field — see docs/PIPELINE.md.
+
+    `fps` (the source video's native frame rate) is required and used to
+    scale the raw displacement to FLOW_REFERENCE_FPS, so flow magnitude
+    reflects real-world motion speed rather than being confounded with
+    each source's native fps (real videos here run ~24-28fps, synthetic
+    sources ~7-24fps — without this, flow trivially separates sources by
+    frame rate rather than by "unnatural motion").
     """
-    return cv2.calcOpticalFlowFarneback(prev_gray, curr_gray, None, **FARNEBACK_PARAMS).astype(np.float32)
+    flow = cv2.calcOpticalFlowFarneback(prev_gray, curr_gray, None, **FARNEBACK_PARAMS).astype(np.float32)
+    flow *= (fps / FLOW_REFERENCE_FPS)
+    return flow
 
 
 def resize_flow(flow, target_size):
@@ -114,6 +136,8 @@ def extract_video_features(video_path, frame_dir, fft_dir, res_dir, flow_dir, ev
         print(f"Could not open video: {video_path}")
         return
 
+    fps = cap.get(cv2.CAP_PROP_FPS) or FLOW_REFERENCE_FPS
+
     frame_idx = 0
     saved = 0
     prev_gray = None
@@ -136,7 +160,7 @@ def extract_video_features(video_path, frame_dir, fft_dir, res_dir, flow_dir, ev
             np.save(res_dir / f"{frame_name}_residual.npy", res)
 
             if prev_gray is not None:
-                flow = resize_flow(compute_flow(prev_gray, gray), STORAGE_SIZE)
+                flow = resize_flow(compute_flow(prev_gray, gray, fps), STORAGE_SIZE)
                 np.save(flow_dir / f"{frame_name}_flow.npy", flow)
             saved += 1
 
@@ -147,7 +171,8 @@ def extract_video_features(video_path, frame_dir, fft_dir, res_dir, flow_dir, ev
     print(f"Extracted {saved} frames (+features) from {video_path} -> {frame_dir}")
 
 
-def build_frame_stack(frame_bgr, prev_frame_bgr=None, use_flow=False, rgb_only=False, target_size=(224, 224)):
+def build_frame_stack(frame_bgr, prev_frame_bgr=None, use_flow=False, rgb_only=False,
+                       target_size=(224, 224), fps=FLOW_REFERENCE_FPS):
     """
     Build the unnormalized (H, W, C) feature stack for a single frame, for
     use at inference time. Mirrors extract_video_features's per-frame logic
@@ -163,6 +188,8 @@ def build_frame_stack(frame_bgr, prev_frame_bgr=None, use_flow=False, rgb_only=F
         use_flow: include the 2-channel flow field
         rgb_only: return only the 3-channel RGB stack
         target_size: (w, h) to resize all channels to
+        fps: native fps of the source video, used to normalize flow
+            magnitude to FLOW_REFERENCE_FPS (see compute_flow)
 
     Returns:
         np.ndarray of shape (target_h, target_w, C), float32
@@ -179,7 +206,7 @@ def build_frame_stack(frame_bgr, prev_frame_bgr=None, use_flow=False, rgb_only=F
 
     if use_flow and prev_frame_bgr is not None:
         prev_gray = cv2.cvtColor(prev_frame_bgr, cv2.COLOR_BGR2GRAY)
-        flow = resize_flow(compute_flow(prev_gray, gray), target_size)
+        flow = resize_flow(compute_flow(prev_gray, gray, fps), target_size)
         return np.concatenate([rgb, fft[..., None], res[..., None], flow], axis=2)
 
     return np.concatenate([rgb, fft[..., None], res[..., None]], axis=2)

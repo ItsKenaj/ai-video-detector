@@ -82,7 +82,7 @@ def load_model(weights_path, in_channels):
 # =============================================================================
 # Feature Extraction
 # =============================================================================
-def preprocess_frame(frame, prev_frame=None, use_flow=False, rgb_only=False, norm_stats=None):
+def preprocess_frame(frame, prev_frame=None, use_flow=False, rgb_only=False, norm_stats=None, fps=None):
     """
     Build the model-input tensor for a single frame.
 
@@ -91,8 +91,9 @@ def preprocess_frame(frame, prev_frame=None, use_flow=False, rgb_only=False, nor
     preprocessing pipeline uses for training data — this is what keeps
     inference-time features consistent with what the model was trained on
     (same FFT/residual formulas, same native-resolution-then-resize order,
-    same flow convention). Normalization uses the same train-split stats
-    training used, via preprocessing.features.normalize_stack.
+    same flow convention, same fps-normalized flow magnitude). Normalization
+    uses the same train-split stats training used, via
+    preprocessing.features.normalize_stack.
 
     Args:
         frame: BGR frame from OpenCV (uint8), native resolution
@@ -102,11 +103,13 @@ def preprocess_frame(frame, prev_frame=None, use_flow=False, rgb_only=False, nor
         rgb_only: Whether to use only RGB channels
         norm_stats: (mean, std) tuple from load_normalization_stats();
             required unless rgb_only=True
+        fps: native fps of the source video, required if use_flow=True
 
     Returns:
         Tensor of shape [1, C, 224, 224] ready for model input
     """
-    x = build_frame_stack(frame, prev_frame_bgr=prev_frame, use_flow=use_flow, rgb_only=rgb_only)
+    kwargs = {"fps": fps} if fps is not None else {}
+    x = build_frame_stack(frame, prev_frame_bgr=prev_frame, use_flow=use_flow, rgb_only=rgb_only, **kwargs)
 
     if not rgb_only:
         mean, std = norm_stats
@@ -171,6 +174,7 @@ def predict_video(video_path, model, use_flow=False, rgb_only=False, sample_rate
                     use_flow=use_flow,
                     rgb_only=rgb_only,
                     norm_stats=norm_stats,
+                    fps=fps,
                 )
                 
                 # Run inference
