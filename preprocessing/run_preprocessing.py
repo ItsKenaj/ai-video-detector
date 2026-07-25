@@ -28,6 +28,13 @@ def process_directory(video_dir, label):
             res_dir = os.path.join(FEATURES_DIR, "residuals", label, rel_path, base_name)
             flow_dir = os.path.join(FEATURES_DIR, "flow", label, rel_path, base_name)
 
+            # Skip videos already fully processed (extract_video_features
+            # handles one video atomically, so any saved frame means it
+            # finished) - makes re-running after an interrupted run resume
+            # instead of reprocessing everything from scratch.
+            if os.path.isdir(frame_dir) and any(f.endswith(".jpg") for f in os.listdir(frame_dir)):
+                continue
+
             print(f"\nProcessing {video_path}")
             extract_video_features(
                 video_path, frame_dir, fft_dir, res_dir, flow_dir,
