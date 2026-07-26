@@ -392,3 +392,28 @@ Next step: reconsider the fusion architecture (see `docs/PROVENANCE.md` — AIGV
 late-fusion two-branch design, CMTA's semantic-level temporal features) or the flow
 representation itself (flow residuals instead of raw displacement), rather than further
 pipeline bug-hunting.
+
+## Phase 2 decision: drop flow for now, ship the 5-channel model
+
+Per CLAUDE.md's phase 2 framing ("decide together whether to fix the flow branch,
+change how it's fused, or drop it"), decided on 2026-07-25: **ship the 5-channel
+(RGB+FFT+Residual) model, `resnet18.pt`, for phase 3.** It's the strongest model
+measured (AUC 0.955, Acc 0.903 at 75/generator) and the simplest for a web service —
+no need to buffer/track a previous frame at inference time, one less failure mode.
+
+This is **not** a conclusion that flow is a dead end — three options were on the table:
+
+1. **Drop flow** (chosen for now) — ship 5ch, simplest, matches the actual data.
+2. **Change the fusion mechanism** (AIGVDet-style late fusion: independent flow branch,
+   combine scores at the decision level instead of early channel-concatenation into one
+   shared conv1) — not yet tried.
+3. **Change the flow representation** (flow residuals — deviation from expected/smoothed
+   motion — instead of raw `(dx, dy)` displacement) — not yet tried.
+
+The user wants to keep pursuing flow as a genuine performance boost, not abandon it —
+options 2 and 3 are recorded as a future research track in `docs/PROVENANCE.md`, to
+revisit after the web service (phase 3) is up. The flow branch's code
+(`preprocessing/features.py`'s `compute_flow`/`resize_flow`, `--use-flow` flags
+throughout `training/`) stays in the codebase, untouched, for that purpose — nothing
+about this decision involves deleting or degrading the flow-related code, only which
+checkpoint gets shipped.

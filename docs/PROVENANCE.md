@@ -34,7 +34,16 @@ sections for the internal investigation this fed into).
   ~24-28fps, synthetic ~7-24fps) and adding fps-normalization to `compute_flow` in
   `preprocessing/features.py` (see PIPELINE.md item on fps-normalized flow).
 
-### Architecturally relevant, not yet acted on
+### Architecturally relevant — active future-work track
+
+**Status as of 2026-07-25**: after full validation at scale (75 videos/generator,
+2393 videos, 12 test videos/generator — see PIPELINE.md), flow consistently costs
+~4-5 AUC/accuracy points even with every pipeline bug fixed (preprocessing order,
+resize-magnitude, per-channel normalization, checkpoint selection, fps-normalization).
+Decided to ship the 5-channel model without flow for phase 3 (the web service), but
+the goal is still to find an architecture/representation that makes flow a genuine
+net positive, not to abandon it. AIGVDet and the flow-residual paper below are the
+two concrete candidates to try next, after phase 3 ships:
 
 - **AIGVDet** — [arXiv:2403.16638](https://arxiv.org/abs/2403.16638) /
   [Springer](https://link.springer.com/chapter/10.1007/978-981-97-8792-0_32). Two
