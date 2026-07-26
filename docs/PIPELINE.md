@@ -316,3 +316,79 @@ preprocessing/scale-mismatch fixes were already applied before this dataset expa
 Next step, if pursued: either a larger per-generator test set to get a reliable
 per-generator breakdown, or literature review on how other AI-video-detection work
 handles temporal/motion features across generator-diverse datasets (see below).
+
+### fps-normalization: a source-level confound, found via literature review
+
+Literature review (see `docs/PROVENANCE.md` for full citations) surfaced "Dataset
+Biases and Shortcut Learning in Motion-Based AI-Generated Video Detection"
+([arXiv:2607.00948](https://arxiv.org/html/2607.00948)), which documents motion-based
+detectors commonly learning fps/resolution/duration dataset artifacts instead of
+genuine "unnatural motion" signatures. Checked this against our own videos:
+
+```
+source                        fps    frames   duration
+real_kinetics                 27.6    266.0    9.63s
+real_pexels                    27.0    487.9   18.38s
+deepaction_RunwayML            24.0    256.0   10.67s
+deepaction_StableDiffusion      7.0     25.0    3.57s
+vidprom (avg)                  12.5     58.7    3.42s
+genvideo (avg)                  7.9     27.9    3.56s
+```
+
+Real videos run ~24-28fps; every synthetic source runs ~7-24fps, mostly clustered at
+7-12fps. Since flow measures displacement across one native-frame gap, a 7fps source's
+gap covers ~4x more real-world time than a 25fps source's — raw flow magnitude was
+confounded with each source's frame rate, making real-vs-synthetic trivially separable
+by fps alone rather than by actual motion content.
+
+**Fix**: `compute_flow` now requires the source's native fps and scales displacement by
+`(native_fps / FLOW_REFERENCE_FPS=25)`, giving every source's flow a comparable
+real-world-time basis. Re-running (still on the 205-video/16-generator, 15/generator
+dataset):
+
+| Model | Channels | AUC | Accuracy |
+|-------|----------|-----|----------|
+| ResNet18 (RGB+FFT+Res) | 5 | 0.8287 | 0.6548 |
+| ResNet18 (RGB+FFT+Res+Flow), fps-normalized | 7 | 0.7907 | 0.6914 |
+
+Gap shrank further: -6.4 AUC / -5.0 accuracy (best-checkpoint only) → **-3.8 AUC / +3.7
+accuracy** (best-checkpoint + fps-normalized flow). AUC gap roughly halved; accuracy
+flipped to favor flow.
+
+### Scaling to 75 videos/generator: the real gap, measured reliably
+
+The 15-videos-per-generator test set (3 test videos/generator) was too small to trust
+either direction confidently. Scaled the same pipeline (DeepAction + VidProM +
+GenVideo-100K + Kinetics) up to 75 videos/generator — 2393 videos total (1193 real /
+1200 synthetic across 16 generators), giving a 371-video test split (12
+videos/generator). Same fixes applied (best-checkpoint selection, fps-normalized flow).
+
+| Model | Channels | AUC | Accuracy |
+|-------|----------|-----|----------|
+| ResNet18 (RGB+FFT+Res) | 5 | 0.9551 | 0.9030 |
+| ResNet18 (RGB+FFT+Res+Flow), fps-normalized | 7 | 0.9148 | 0.8524 |
+
+**This settles the question**: the -3.8 AUC gap at 15/generator was real, not noise —
+but the +3.7 accuracy-favors-flow result *was* noise (a 3-videos-per-generator test set
+flips easily). With a statistically reliable test set, flow consistently hurts by
+about **-4.0 AUC / -5.1 accuracy points**, even with every bug fixed so far
+(preprocessing order, resize-magnitude, per-channel normalization, Pexels mislabeling,
+generator-stratified splits, checkpoint selection, fps normalization, storage). Both
+models' absolute scores also improved substantially with more data (5ch AUC 0.829 →
+0.955) — more data helped everything, just not enough to close flow's gap.
+
+**Conclusion**: the remaining ~4-5 point gap now looks like a property of the current
+architecture/representation (early channel-concatenation fusion, raw flow field) rather
+than a fixable data-quality bug. Full progression:
+
+| Stage | 5ch AUC/Acc | 7ch AUC/Acc | Gap (AUC / Acc) |
+|-------|-------------|-------------|------------------|
+| Last-epoch checkpoints, 15/gen | 0.828 / 0.726 | 0.738 / 0.531 | -9.0 / -19.5 |
+| + best-checkpoint, 15/gen | 0.804 / 0.667 | 0.740 / 0.617 | -6.4 / -5.0 |
+| + fps-normalized flow, 15/gen | 0.829 / 0.655 | 0.791 / 0.691 | -3.8 / +3.7 |
+| + scaled to 75/gen (2393 videos) | 0.955 / 0.903 | 0.915 / 0.852 | -4.0 / -5.1 |
+
+Next step: reconsider the fusion architecture (see `docs/PROVENANCE.md` — AIGVDet's
+late-fusion two-branch design, CMTA's semantic-level temporal features) or the flow
+representation itself (flow residuals instead of raw displacement), rather than further
+pipeline bug-hunting.
