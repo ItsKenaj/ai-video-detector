@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Video Detector</title>
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    max-width: 640px;
+    margin: 4rem auto;
+    padding: 0 1.5rem;
+    color: #1a1a1a;
+  }
+  h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
+  p.sub { color: #666; margin-top: 0; }
+  #drop {
+    border: 2px dashed #aaa;
+    border-radius: 10px;
+    padding: 2.5rem 1rem;
+    text-align: center;
+    color: #555;
+    cursor: pointer;
+    margin: 1.5rem 0;
+  }
+  #drop.dragover { border-color: #333; background: #fafafa; }
+  input[type=file] { display: none; }
+  button {
+    background: #1a1a1a;
+    color: white;
+    border: none;
+    padding: 0.6rem 1.2rem;
+    border-radius: 6px;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  button:disabled { background: #999; cursor: not-allowed; }
+  #result {
+    margin-top: 1.5rem;
+    padding: 1.25rem;
+    border-radius: 10px;
+    display: none;
+  }
+  #result.real { background: #e8f5e9; border: 1px solid #a5d6a7; }
+  #result.synthetic { background: #fdecea; border: 1px solid #f5b5ac; }
+  #result h2 { margin: 0 0 0.4rem 0; font-size: 1.3rem; }
+  #result .meta { color: #444; font-size: 0.92rem; line-height: 1.5; }
+  #result .caveat {
+    margin-top: 0.75rem;
+    font-size: 0.85rem;
+    color: #666;
+    font-style: italic;
+  }
+  #error { color: #c0392b; margin-top: 1rem; display: none; }
+</style>
+</head>
+<body>
+  <h1>AI Video Detector</h1>
+  <p class="sub">Upload a video to check whether it's real or AI-generated.</p>
+
+  <div id="drop">
+    <p>Drag a video here, or click to choose a file</p>
+    <input type="file" id="file-input" accept="video/*">
+  </div>
+
+  <button id="submit-btn" disabled>Analyze video</button>
+  <span id="filename" style="margin-left: 0.75rem; color: #555;"></span>
+
+  <div id="result"></div>
+  <div id="error"></div>
+
+  <script>
+    const API_BASE = "http://localhost:8000";
+
+    const drop = document.getElementById("drop");
+    const fileInput = document.getElementById("file-input");
+    const submitBtn = document.getElementById("submit-btn");
+    const filenameEl = document.getElementById("filename");
+    const resultEl = document.getElementById("result");
+    const errorEl = document.getElementById("error");
+
+    let selectedFile = null;
+
+    drop.addEventListener("click", () => fileInput.click());
+    drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("dragover"); });
+    drop.addEventListener("dragleave", () => drop.classList.remove("dragover"));
+    drop.addEventListener("drop", (e) => {
+      e.preventDefault();
+      drop.classList.remove("dragover");
+      if (e.dataTransfer.files.length) selectFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) selectFile(fileInput.files[0]);
+    });
+
+    function selectFile(file) {
+      selectedFile = file;
+      filenameEl.textContent = file.name;
+      submitBtn.disabled = false;
+      resultEl.style.display = "none";
+      errorEl.style.display = "none";
+    }
+
+    submitBtn.addEventListener("click", async () => {
+      if (!selectedFile) return;
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Analyzing...";
+      resultEl.style.display = "none";
+      errorEl.style.display = "none";
+
+      const formData = new FormData();
+      formData.append("video", selectedFile);
+
+      try {
+        const res = await fetch(`${API_BASE}/api/predict`, { method: "POST", body: formData });
+        if (!res.ok) {
+          const detail = await res.json().catch(() => ({}));
+          throw new Error(detail.detail || `Request failed (${res.status})`);
+        }
+        const data = await res.json();
+        renderResult(data);
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.style.display = "block";
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Analyze video";
+      }
+    });
+
+    function renderResult(data) {
+      const isSynthetic = data.classification === "SYNTHETIC";
+      resultEl.className = isSynthetic ? "synthetic" : "real";
+      resultEl.innerHTML = `
+        <h2>${isSynthetic ? "Likely AI-generated" : "Likely real"}</h2>
+        <div class="meta">
+          Synthetic score: ${(data.score * 100).toFixed(1)}%<br>
+          Confidence: ${data.confidence.label} (${(data.confidence.score * 100).toFixed(1)}%)<br>
+          Frames analyzed: ${data.frames_analyzed} / ${data.total_video_frames}<br>
+          Model: ${data.model}
+        </div>
+        <div class="caveat">${data.caveat}</div>
+      `;
+      resultEl.style.display = "block";
+    }
+  </script>
+</body>
+</html>

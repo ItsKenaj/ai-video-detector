@@ -4,6 +4,8 @@ data/**
 !data/.gitkeep
 results/**
 !results/.gitkeep
+artifacts/**
+!artifacts/.gitkeep
 
 # Ignore virtual environment
 venv/

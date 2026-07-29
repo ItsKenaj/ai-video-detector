@@ -212,14 +212,23 @@ def build_frame_stack(frame_bgr, prev_frame_bgr=None, use_flow=False, rgb_only=F
     return np.concatenate([rgb, fft[..., None], res[..., None]], axis=2)
 
 
-def load_normalization_stats(path="splits/normalization_stats.json"):
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+def load_normalization_stats(path=None):
     """
     Load per-channel mean/std computed over the training split by
     preprocessing/compute_normalization_stats.py.
 
+    `path` defaults to splits/normalization_stats.json resolved relative to
+    the repo root (this file's location), not the caller's cwd — a service
+    process importing this module won't generally be launched with the repo
+    root as its working directory.
+
     Returns:
         (mean, std): float32 arrays of length 7, ordered per CHANNEL_NAMES
     """
+    if path is None:
+        path = REPO_ROOT / "splits" / "normalization_stats.json"
     with open(path) as f:
         stats = json.load(f)
     mean = np.array(stats["mean"], dtype=np.float32)

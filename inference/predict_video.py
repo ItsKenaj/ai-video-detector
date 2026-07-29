@@ -125,7 +125,8 @@ def preprocess_frame(frame, prev_frame=None, use_flow=False, rgb_only=False, nor
 # =============================================================================
 # Video Prediction
 # =============================================================================
-def predict_video(video_path, model, use_flow=False, rgb_only=False, sample_rate=1):
+def predict_video(video_path, model, use_flow=False, rgb_only=False, sample_rate=1,
+                   norm_stats_path=None):
     """
     Run prediction on a video file.
 
@@ -135,6 +136,10 @@ def predict_video(video_path, model, use_flow=False, rgb_only=False, sample_rate
         use_flow: Whether model uses optical flow
         rgb_only: Whether model uses only RGB
         sample_rate: Process every Nth frame (default: 1 = all frames)
+        norm_stats_path: Path to normalization_stats.json; defaults to
+            splits/normalization_stats.json (see load_normalization_stats).
+            Callers using an exported artifact bundle should pass its
+            bundled copy instead, so the artifact is self-contained.
 
     Returns:
         Dictionary containing:
@@ -143,7 +148,7 @@ def predict_video(video_path, model, use_flow=False, rgb_only=False, sample_rate
             - num_frames: Total frames processed
             - classification: "SYNTHETIC" or "REAL"
     """
-    norm_stats = None if rgb_only else load_normalization_stats()
+    norm_stats = None if rgb_only else load_normalization_stats(norm_stats_path)
 
     cap = cv2.VideoCapture(str(video_path))
     
@@ -202,8 +207,27 @@ def predict_video(video_path, model, use_flow=False, rgb_only=False, sample_rate
         "num_frames": len(frame_scores),
         "total_video_frames": total_frames,
         "fps": fps,
-        "classification": classification
+        "classification": classification,
+        "confidence": confidence_bucket(mean_score),
     }
+
+
+def confidence_bucket(mean_score):
+    """
+    Bucket a mean synthetic-score into a HIGH/MEDIUM/LOW confidence label.
+
+    Distance from 0.5 (maximum uncertainty) scaled to [0, 1]. Shared between
+    the CLI and any API caller so the two never drift apart on what counts
+    as "confident."
+    """
+    confidence = abs(mean_score - 0.5) * 2
+    if confidence > 0.8:
+        label = "HIGH"
+    elif confidence > 0.5:
+        label = "MEDIUM"
+    else:
+        label = "LOW"
+    return {"label": label, "score": confidence}
 
 
 # =============================================================================
@@ -295,14 +319,8 @@ Examples:
     print(f"Classification:     {results['classification']}")
     
     # Confidence interpretation
-    confidence = abs(results['mean_score'] - 0.5) * 2  # Scale to [0, 1]
-    if confidence > 0.8:
-        conf_str = "HIGH"
-    elif confidence > 0.5:
-        conf_str = "MEDIUM"
-    else:
-        conf_str = "LOW"
-    print(f"Confidence:         {conf_str} ({confidence:.1%})")
+    conf = results["confidence"]
+    print(f"Confidence:         {conf['label']} ({conf['score']:.1%})")
     print("="*60 + "\n")
     
     # Verbose output
