@@ -39,15 +39,14 @@ from pathlib import Path
 
 import numpy as np
 import torch
-import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 from tqdm import tqdm
 from sklearn.metrics import roc_auc_score, accuracy_score
-import torchvision.models as models
 from PIL import Image
 import cv2
 
 from preprocessing.features import resize_flow, normalize_stack, load_normalization_stats
+from training.models import ARCHITECTURES, build_model
 
 # =============================================================================
 # Configuration
@@ -216,44 +215,16 @@ def get_videos_by_generator(manifest):
     return by_gen
 
 
-# =============================================================================
-# Model Utilities
-# =============================================================================
-def get_model(in_channels=5):
+def train_model(train_videos, manifest, use_flow=False, epochs=EPOCHS, arch="resnet18"):
     """
-    Create a ResNet18 model modified for multi-channel forensic input.
-    
-    Modifications from standard ResNet18:
-        1. First conv layer accepts `in_channels` instead of 3
-        2. Final FC layer outputs 1 (binary classification logit)
-        3. Uses ImageNet pretrained weights for transfer learning
-    
-    Args:
-        in_channels: Number of input channels (5 for RGB+FFT+Res)
-    
-    Returns:
-        Modified ResNet18 model
-    """
-    model = models.resnet18(weights="IMAGENET1K_V1")
-    
-    # Modify first conv to accept multi-channel input
-    model.conv1 = nn.Conv2d(in_channels, 64, kernel_size=7, stride=2, padding=3, bias=False)
-    
-    # Modify final layer for binary classification
-    model.fc = nn.Linear(model.fc.in_features, 1)
-    
-    return model
-
-
-def train_model(train_videos, manifest, use_flow=False, epochs=EPOCHS):
-    """
-    Train a ResNet18 model on the given video list.
+    Train a model on the given video list.
 
     Args:
         train_videos: List of video directory paths for training
         manifest: Video manifest for label lookup
         use_flow: Include optical flow (7 channels) instead of 5
         epochs: Number of training epochs
+        arch: backbone architecture, one of training.models.ARCHITECTURES
 
     Returns:
         Trained PyTorch model
@@ -263,7 +234,7 @@ def train_model(train_videos, manifest, use_flow=False, epochs=EPOCHS):
     train_dl = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True, num_workers=2)
 
     # Initialize model, loss function, and optimizer
-    model = get_model(in_channels=7 if use_flow else 5).to(DEVICE)
+    model = build_model(arch=arch, in_channels=7 if use_flow else 5).to(DEVICE)
     criterion = nn.BCEWithLogitsLoss()  # Binary cross-entropy with logits
     optimizer = torch.optim.Adam(model.parameters(), lr=LR)
     
@@ -378,13 +349,16 @@ def main():
     """
     parser = argparse.ArgumentParser(description="Cross-generator generalization experiment")
     parser.add_argument("--use-flow", action="store_true", help="Include optical flow (7 channels)")
+    parser.add_argument("--arch", type=str, default="resnet18", choices=ARCHITECTURES,
+                        help="Backbone architecture (default: resnet18)")
     args = parser.parse_args()
     use_flow = args.use_flow
+    arch = args.arch
 
     print("\n" + "=" * 70)
     print("CROSS-GENERATOR GENERALIZATION EXPERIMENT")
     print("Leave-One-Generator-Out Training")
-    print(f"Mode: {'With Flow (7ch)' if use_flow else 'No Flow (5ch)'}")
+    print(f"Mode: {'With Flow (7ch)' if use_flow else 'No Flow (5ch)'} | Arch: {arch}")
     print("=" * 70)
 
     # Set random seeds for reproducibility
@@ -429,7 +403,7 @@ def main():
         
         # Train model
         print(f"Training for {EPOCHS} epochs...")
-        model = train_model(train_videos, manifest, use_flow=use_flow, epochs=EPOCHS)
+        model = train_model(train_videos, manifest, use_flow=use_flow, epochs=EPOCHS, arch=arch)
 
         # Evaluate
         print("Evaluating on held-out generator...")
@@ -503,18 +477,22 @@ def main():
     out_dir = Path("results/cross_generator")
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    # arch always included so multi-backbone sweeps (docs/EXPERIMENT_PLAN.md
+    # Step D1) don't overwrite each other's results.
     suffix = "_flow" if use_flow else ""
-    with open(out_dir / f"results{suffix}.json", "w") as f:
+    out_name = f"results_{arch}{suffix}.json"
+    with open(out_dir / out_name, "w") as f:
         json.dump({
             "experiment": "leave-one-generator-out",
             "use_flow": use_flow,
+            "arch": arch,
             "epochs": EPOCHS,
             "results": results,
             "average_auc": float(np.mean(valid_aucs)) if valid_aucs else None,
             "std_auc": float(np.std(valid_aucs)) if valid_aucs else None
         }, f, indent=2)
 
-    print(f"\nResults saved to {out_dir}/results{suffix}.json")
+    print(f"\nResults saved to {out_dir}/{out_name}")
     
     # ==========================================================================
     # LaTeX Table Output

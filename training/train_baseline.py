@@ -31,13 +31,13 @@ import copy
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
-import torchvision.models as models
 import matplotlib.pyplot as plt
 from sklearn.metrics import roc_auc_score
 from pathlib import Path
 from tqdm import tqdm
 
 from training.dataset_loader import VideoSplitFrameDataset
+from training.models import ARCHITECTURES, build_model
 
 # =============================================================================
 # Configuration
@@ -53,59 +53,25 @@ LR = 1e-4  # Learning rate for Adam optimizer
 
 
 # =============================================================================
-# Model Definition
-# =============================================================================
-def get_model(in_channels=5):
-    """
-    Create a ResNet18 model modified for multi-channel forensic input.
-    
-    Modifications from standard ResNet18:
-        1. First convolutional layer accepts variable input channels
-           (instead of hardcoded 3 for RGB)
-        2. Final fully-connected layer outputs single logit for binary classification
-        3. Uses ImageNet pretrained weights for transfer learning
-    
-    Args:
-        in_channels: Number of input channels
-            - 3 for RGB-only
-            - 5 for RGB + FFT + Residual
-            - 7 for RGB + FFT + Residual + Flow
-    
-    Returns:
-        Modified ResNet18 model (not yet on device)
-    """
-    # Load pretrained ResNet18 from torchvision
-    model = models.resnet18(weights="IMAGENET1K_V1")
-    
-    # Modify first conv layer to accept multi-channel input
-    # Original: Conv2d(3, 64, kernel_size=7, stride=2, padding=3, bias=False)
-    model.conv1 = nn.Conv2d(in_channels, 64, kernel_size=7, stride=2, padding=3, bias=False)
-    
-    # Modify final FC layer for binary classification (single output logit)
-    # Original: Linear(512, 1000) for ImageNet classes
-    model.fc = nn.Linear(model.fc.in_features, 1)
-    
-    return model
-
-
-# =============================================================================
 # Training Function
 # =============================================================================
-def train(use_flow=False, rgb_only=False):
+def train(use_flow=False, rgb_only=False, arch="resnet18", inflate_stem=False):
     """
-    Train a ResNet18 model on the video frame dataset.
-    
+    Train a model on the video frame dataset.
+
     Training Pipeline:
         1. Load train and validation datasets based on mode
         2. Create DataLoaders with shuffling for training
         3. Initialize model, loss function, and optimizer
         4. Train for EPOCHS, validating after each epoch
         5. Save checkpoint and training curve plot
-    
+
     Args:
         use_flow: Include optical flow features (7 channels)
         rgb_only: Use only RGB frames (3 channels)
-    
+        arch: backbone architecture, one of training.models.ARCHITECTURES
+        inflate_stem: see training.models.build_model / docs/EXPERIMENT_PLAN.md Step A2
+
     Note: use_flow and rgb_only are mutually exclusive
     """
     # =========================================================================
@@ -132,7 +98,7 @@ def train(use_flow=False, rgb_only=False):
     else:
         in_channels = 5
     
-    model = get_model(in_channels=in_channels).to(DEVICE)
+    model = build_model(arch=arch, in_channels=in_channels, inflate_stem=inflate_stem).to(DEVICE)
     
     # Binary Cross-Entropy with Logits: combines sigmoid + BCE for numerical stability
     criterion = nn.BCEWithLogitsLoss()
@@ -225,16 +191,12 @@ def train(use_flow=False, rgb_only=False):
     ckpt_dir = Path("results/checkpoints")
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     
-    # Determine output filenames based on mode
-    if rgb_only:
-        model_file = "resnet18_rgb.pt"
-        plot_title = "ResNet18 RGB-Only - Real vs Synthetic"
-    elif use_flow:
-        model_file = "resnet18_flow.pt"
-        plot_title = "ResNet18 + Flow (7ch) - Real vs Synthetic"
-    else:
-        model_file = "resnet18.pt"
-        plot_title = "ResNet18 Baseline (5ch) - Real vs Synthetic"
+    # Determine output filenames based on mode. Default arch="resnet18"
+    # reproduces the exact filenames used before --arch existed.
+    suffix = "_rgb" if rgb_only else ("_flow" if use_flow else "")
+    model_file = f"{arch}{suffix}.pt"
+    mode_label = "RGB-Only" if rgb_only else ("+ Flow (7ch)" if use_flow else "Baseline (5ch)")
+    plot_title = f"{arch} {mode_label} - Real vs Synthetic"
     
     # Save model weights
     torch.save(model.state_dict(), ckpt_dir / model_file)
@@ -268,10 +230,16 @@ Examples:
     python -m training.train_baseline --rgb-only     # 3-channel RGB only
         """
     )
-    parser.add_argument("--use-flow", action="store_true", 
+    parser.add_argument("--use-flow", action="store_true",
                         help="Include optical flow (7 channels)")
-    parser.add_argument("--rgb-only", action="store_true", 
+    parser.add_argument("--rgb-only", action="store_true",
                         help="Use only RGB frames (3 channels) - ablation baseline")
+    parser.add_argument("--arch", type=str, default="resnet18", choices=ARCHITECTURES,
+                        help="Backbone architecture (default: resnet18)")
+    parser.add_argument("--inflate-stem", action="store_true",
+                        help="Copy pretrained RGB stem kernels into the new multi-channel "
+                             "stem's first 3 channels instead of discarding them (see "
+                             "docs/EXPERIMENT_PLAN.md Step A2)")
     args = parser.parse_args()
 
     # Validate mutually exclusive flags
@@ -280,7 +248,8 @@ Examples:
 
     # Display training mode
     mode = "RGB-only (3ch)" if args.rgb_only else ("Flow (7ch)" if args.use_flow else "Baseline (5ch)")
-    print(f"Starting training | Mode: {mode}")
+    print(f"Starting training | Mode: {mode} | Arch: {args.arch}")
     print(f"Device: {DEVICE}")
-    
-    train(use_flow=args.use_flow, rgb_only=args.rgb_only)
+
+    train(use_flow=args.use_flow, rgb_only=args.rgb_only, arch=args.arch,
+          inflate_stem=args.inflate_stem)

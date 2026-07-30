@@ -42,6 +42,7 @@ async def lifespan(app: FastAPI):
     STATE["model"] = load_model(
         ARTIFACT_DIR / manifest["checkpoint_file"],
         in_channels=manifest["in_channels"],
+        arch=manifest.get("arch", "resnet18"),
     )
     yield
     STATE.clear()

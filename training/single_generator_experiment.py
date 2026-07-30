@@ -37,12 +37,12 @@ import argparse
 
 import numpy as np
 import torch
-import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 from sklearn.metrics import roc_auc_score, accuracy_score
-import torchvision.models as models
 from PIL import Image
 import cv2
+
+from training.models import ARCHITECTURES, build_model
 
 # =============================================================================
 # Configuration
@@ -140,19 +140,12 @@ def get_videos_by_generator(manifest):
     return by_gen
 
 
-def get_model(in_channels):
-    model = models.resnet18(weights="IMAGENET1K_V1")
-    model.conv1 = nn.Conv2d(in_channels, 64, kernel_size=7, stride=2, padding=3, bias=False)
-    model.fc = nn.Linear(model.fc.in_features, 1)
-    return model
-
-
-def train_model(train_videos, manifest, use_flow=False, epochs=EPOCHS):
+def train_model(train_videos, manifest, use_flow=False, epochs=EPOCHS, arch="resnet18"):
     train_ds = SingleGenDataset(train_videos, manifest, use_flow=use_flow)
     train_dl = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True, num_workers=2)
-    
+
     in_channels = 7 if use_flow else 5
-    model = get_model(in_channels=in_channels).to(DEVICE)
+    model = build_model(arch=arch, in_channels=in_channels).to(DEVICE)
     criterion = nn.BCEWithLogitsLoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=LR)
     
@@ -239,13 +232,16 @@ def evaluate_per_generator(model, test_videos_by_gen, real_test, manifest, use_f
 def main():
     parser = argparse.ArgumentParser(description="Single-to-Cross generator experiment")
     parser.add_argument("--use-flow", action="store_true", help="Include optical flow (7 channels)")
+    parser.add_argument("--arch", type=str, default="resnet18", choices=ARCHITECTURES,
+                        help="Backbone architecture (default: resnet18)")
     args = parser.parse_args()
-    
+
     use_flow = args.use_flow
-    
+    arch = args.arch
+
     print("\n" + "=" * 70)
     print("SINGLE-TO-CROSS GENERATOR EXPERIMENT")
-    print(f"Mode: {'With Flow (7ch)' if use_flow else 'No Flow (5ch)'}")
+    print(f"Mode: {'With Flow (7ch)' if use_flow else 'No Flow (5ch)'} | Arch: {arch}")
     print("Train on ONE generator -> Test on ALL OTHER generators")
     print("=" * 70)
     
@@ -284,7 +280,7 @@ def main():
         
         # Train
         print(f"Training for {EPOCHS} epochs...")
-        model = train_model(train_videos, manifest, use_flow=use_flow, epochs=EPOCHS)
+        model = train_model(train_videos, manifest, use_flow=use_flow, epochs=EPOCHS, arch=arch)
         
         # Test on ALL OTHER generators
         other_generators = [g for g in generators if g != train_gen]
@@ -374,8 +370,11 @@ def main():
     out_dir = Path("results/single_to_cross")
     out_dir.mkdir(parents=True, exist_ok=True)
     
+    # arch always included so multi-backbone sweeps (docs/EXPERIMENT_PLAN.md
+    # Step D1) don't overwrite each other's results.
     suffix = "_flow" if use_flow else ""
-    
+    out_name = f"results_{arch}{suffix}.json"
+
     # Convert per_generator results for JSON serialization
     json_results = []
     for r in all_results:
@@ -394,17 +393,18 @@ def main():
             }
         json_results.append(jr)
     
-    with open(out_dir / f"results{suffix}.json", "w") as f:
+    with open(out_dir / out_name, "w") as f:
         json.dump({
             "experiment": "single-to-cross-generator",
             "use_flow": use_flow,
+            "arch": arch,
             "epochs": EPOCHS,
             "results": json_results,
             "average_auc": float(np.mean(valid_aucs)) if valid_aucs else None,
             "std_auc": float(np.std(valid_aucs)) if valid_aucs else None
         }, f, indent=2)
-    
-    print(f"\nResults saved to {out_dir}/results{suffix}.json")
+
+    print(f"\nResults saved to {out_dir}/{out_name}")
     
     # ==========================================================================
     # LaTeX Table

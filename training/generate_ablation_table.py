@@ -42,24 +42,28 @@ MODELS = [
     {
         "name": "logreg_baseline",
         "display": "Logistic Regression",
+        "arch": "logreg",
         "channels": "8*",
         "description": "Simple baseline with hand-crafted features"
     },
     {
         "name": "resnet18_rgb",
         "display": "ResNet18 (RGB-only)",
+        "arch": "resnet18",
         "channels": 3,
         "description": "Deep baseline (no forensic features)"
     },
     {
         "name": "resnet18",
         "display": "ResNet18 (RGB+FFT+Res)",
+        "arch": "resnet18",
         "channels": 5,
         "description": "Main model with frequency & noise features"
     },
     {
         "name": "resnet18_flow",
         "display": "ResNet18 (RGB+FFT+Res+Flow)",
+        "arch": "resnet18",
         "channels": 7,
         "description": "Full model with temporal consistency"
     },
@@ -120,29 +124,31 @@ def main():
     # =========================================================================
     # Build Results Table
     # =========================================================================
-    print(f"\n{'Model':<35} {'Channels':<10} {'AUC':<10} {'Accuracy':<10}")
-    print("-" * 65)
-    
+    print(f"\n{'Model':<35} {'Arch':<14} {'Channels':<10} {'AUC':<10} {'Accuracy':<10}")
+    print("-" * 79)
+
     results = []
     for model in MODELS:
         metrics = load_metrics(model["name"])
         channels_str = str(model["channels"])
-        
+        arch_str = model.get("arch", "resnet18")
+
         if metrics:
             auc = metrics.get("auc", 0)
             acc = metrics.get("accuracy", 0)
             results.append({
                 "name": model["display"],
+                "arch": arch_str,
                 "channels": model["channels"],
                 "auc": auc,
                 "accuracy": acc
             })
-            print(f"{model['display']:<35} {channels_str:<10} {auc:<10.4f} {acc:<10.4f}")
+            print(f"{model['display']:<35} {arch_str:<14} {channels_str:<10} {auc:<10.4f} {acc:<10.4f}")
         else:
             # Model not yet evaluated
-            print(f"{model['display']:<35} {channels_str:<10} {'N/A':<10} {'N/A':<10}")
-    
-    print("-" * 65)
+            print(f"{model['display']:<35} {arch_str:<14} {channels_str:<10} {'N/A':<10} {'N/A':<10}")
+
+    print("-" * 79)
     
     # =========================================================================
     # Analysis: Compare Models
