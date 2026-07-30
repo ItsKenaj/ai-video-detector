@@ -27,16 +27,15 @@ Output:
 """
 
 import torch
-import torch.nn as nn
 import numpy as np
 from pathlib import Path
 from tqdm import tqdm
 from sklearn.metrics import roc_auc_score, accuracy_score, confusion_matrix
 import json
 import matplotlib.pyplot as plt
-import torchvision.models as models
 
 from training.dataset_loader import VideoSplitFrameDataset
+from training.models import ARCHITECTURES, load_checkpoint
 
 # =============================================================================
 # Configuration
@@ -46,43 +45,6 @@ DEVICE = (
     else "mps" if torch.backends.mps.is_available()
     else "cpu"
 )
-
-
-# =============================================================================
-# Model Loading
-# =============================================================================
-def load_model(weights_path, in_channels):
-    """
-    Load a trained ResNet18 model from checkpoint.
-    
-    This function recreates the model architecture and loads saved weights.
-    Note: Uses weights=None since we're loading custom weights, not ImageNet.
-    
-    Args:
-        weights_path: Path to the .pt checkpoint file
-        in_channels: Number of input channels (must match training config)
-    
-    Returns:
-        Model in evaluation mode, moved to appropriate device
-    """
-    # Create model architecture (without pretrained weights)
-    model = models.resnet18(weights=None)
-    
-    # Modify first conv layer for multi-channel input
-    model.conv1 = nn.Conv2d(in_channels, 64, kernel_size=7, stride=2, padding=3, bias=False)
-    
-    # Modify final layer for binary classification
-    model.fc = nn.Linear(model.fc.in_features, 1)
-
-    # Load saved weights with weights_only=True for security
-    state = torch.load(weights_path, map_location=DEVICE, weights_only=True)
-    model.load_state_dict(state)
-
-    # Move to device and set to evaluation mode
-    model.to(DEVICE)
-    model.eval()
-    
-    return model
 
 
 # =============================================================================
@@ -245,10 +207,13 @@ Examples:
     )
     parser.add_argument("--model", type=str, required=True,
                         help="Name of checkpoint inside results/checkpoints/")
-    parser.add_argument("--use-flow", action="store_true", 
+    parser.add_argument("--use-flow", action="store_true",
                         help="Model uses optical flow (7 channels)")
-    parser.add_argument("--rgb-only", action="store_true", 
+    parser.add_argument("--rgb-only", action="store_true",
                         help="Model uses only RGB (3 channels)")
+    parser.add_argument("--arch", type=str, default="resnet18", choices=ARCHITECTURES,
+                        help="Backbone architecture the checkpoint was trained with "
+                             "(default: resnet18)")
     args = parser.parse_args()
 
     # Validate mutually exclusive flags
@@ -268,11 +233,11 @@ Examples:
         in_channels = 5
     
     # Load model
-    model = load_model(ckpt_path, in_channels=in_channels)
+    model = load_checkpoint(ckpt_path, arch=args.arch, in_channels=in_channels, device=DEVICE)
 
     # Display evaluation mode
     mode = "RGB-only (3ch)" if args.rgb_only else ("Flow (7ch)" if args.use_flow else "Baseline (5ch)")
-    print(f"\nEvaluating video-level performance for {args.model} [{mode}]")
+    print(f"\nEvaluating video-level performance for {args.model} [{mode}, arch={args.arch}]")
     print(f"Device: {DEVICE}\n")
     
     # Run evaluation

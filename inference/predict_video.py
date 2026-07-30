@@ -32,14 +32,13 @@ Output:
 
 import argparse
 import torch
-import torch.nn as nn
 import numpy as np
 import cv2
 from pathlib import Path
-import torchvision.models as models
 from tqdm import tqdm
 
 from preprocessing.features import build_frame_stack, normalize_stack, load_normalization_stats
+from training.models import ARCHITECTURES, load_checkpoint
 
 # =============================================================================
 # Configuration
@@ -55,28 +54,19 @@ DEFAULT_MODEL = "resnet18.pt"
 # =============================================================================
 # Model Loading
 # =============================================================================
-def load_model(weights_path, in_channels):
+def load_model(weights_path, in_channels, arch="resnet18"):
     """
-    Load a trained ResNet18 model from checkpoint.
-    
+    Load a trained model from checkpoint.
+
     Args:
         weights_path: Path to the .pt checkpoint file
         in_channels: Number of input channels (3, 5, or 7)
-    
+        arch: backbone architecture, one of training.models.ARCHITECTURES
+
     Returns:
         Model in evaluation mode on appropriate device
     """
-    model = models.resnet18(weights=None)
-    model.conv1 = nn.Conv2d(in_channels, 64, kernel_size=7, stride=2, padding=3, bias=False)
-    model.fc = nn.Linear(model.fc.in_features, 1)
-    
-    state = torch.load(weights_path, map_location=DEVICE, weights_only=True)
-    model.load_state_dict(state)
-    
-    model.to(DEVICE)
-    model.eval()
-    
-    return model
+    return load_checkpoint(weights_path, arch=arch, in_channels=in_channels, device=DEVICE)
 
 
 # =============================================================================
@@ -253,6 +243,9 @@ Examples:
                         help="Use optical flow features (7 channels)")
     parser.add_argument("--rgb-only", action="store_true",
                         help="Use only RGB features (3 channels)")
+    parser.add_argument("--arch", type=str, default="resnet18", choices=ARCHITECTURES,
+                        help="Backbone architecture the checkpoint was trained with "
+                             "(default: resnet18)")
     parser.add_argument("--sample-rate", type=int, default=1,
                         help="Process every Nth frame (default: 1)")
     parser.add_argument("--verbose", action="store_true",
@@ -298,7 +291,7 @@ Examples:
     
     # Load model
     print("Loading model...")
-    model = load_model(ckpt_path, in_channels)
+    model = load_model(ckpt_path, in_channels, arch=args.arch)
     
     # Run prediction
     print("Running inference...\n")

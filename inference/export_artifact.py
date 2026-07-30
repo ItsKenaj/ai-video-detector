@@ -33,7 +33,7 @@ SOURCE_NORM_STATS = REPO_ROOT / "splits" / "normalization_stats.json"
 
 MANIFEST = {
     "artifact_name": ARTIFACT_NAME,
-    "architecture": "resnet18",
+    "arch": "resnet18",
     "in_channels": 5,
     "channels": ["r", "g", "b", "fft", "residual"],
     "use_flow": False,
