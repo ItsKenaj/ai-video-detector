@@ -28,6 +28,7 @@ Output:
 """
 
 import copy
+import random
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
@@ -55,7 +56,7 @@ LR = 1e-4  # Learning rate for Adam optimizer
 # =============================================================================
 # Training Function
 # =============================================================================
-def train(use_flow=False, rgb_only=False, arch="resnet18", inflate_stem=False):
+def train(use_flow=False, rgb_only=False, arch="resnet18", inflate_stem=False, seed=42):
     """
     Train a model on the video frame dataset.
 
@@ -71,9 +72,16 @@ def train(use_flow=False, rgb_only=False, arch="resnet18", inflate_stem=False):
         rgb_only: Use only RGB frames (3 channels)
         arch: backbone architecture, one of training.models.ARCHITECTURES
         inflate_stem: see training.models.build_model / docs/EXPERIMENT_PLAN.md Step A2
+        seed: random seed for weight init + dataloader shuffling. Previously
+            unset (fully nondeterministic run-to-run); fixed so architecture
+            comparisons in docs/EXPERIMENT_PLAN.md Step B aren't confounded
+            with training noise. Vary this deliberately to measure that noise
+            floor by re-running the same arch twice with different seeds.
 
     Note: use_flow and rgb_only are mutually exclusive
     """
+    random.seed(seed)
+    torch.manual_seed(seed)
     # =========================================================================
     # Load Datasets
     # =========================================================================
@@ -191,9 +199,15 @@ def train(use_flow=False, rgb_only=False, arch="resnet18", inflate_stem=False):
     ckpt_dir = Path("results/checkpoints")
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     
-    # Determine output filenames based on mode. Default arch="resnet18"
-    # reproduces the exact filenames used before --arch existed.
+    # Determine output filenames based on mode. Default arch="resnet18",
+    # inflate_stem=False, seed=42 reproduces the exact filenames used before
+    # --arch/--inflate-stem/--seed existed, so existing checkpoints/results
+    # are never silently overwritten by a differently-configured run.
     suffix = "_rgb" if rgb_only else ("_flow" if use_flow else "")
+    if inflate_stem:
+        suffix += "_inflated"
+    if seed != 42:
+        suffix += f"_seed{seed}"
     model_file = f"{arch}{suffix}.pt"
     mode_label = "RGB-Only" if rgb_only else ("+ Flow (7ch)" if use_flow else "Baseline (5ch)")
     plot_title = f"{arch} {mode_label} - Real vs Synthetic"
@@ -240,6 +254,9 @@ Examples:
                         help="Copy pretrained RGB stem kernels into the new multi-channel "
                              "stem's first 3 channels instead of discarding them (see "
                              "docs/EXPERIMENT_PLAN.md Step A2)")
+    parser.add_argument("--seed", type=int, default=42,
+                        help="Random seed for weight init + dataloader shuffling "
+                             "(default: 42)")
     args = parser.parse_args()
 
     # Validate mutually exclusive flags
@@ -248,8 +265,8 @@ Examples:
 
     # Display training mode
     mode = "RGB-only (3ch)" if args.rgb_only else ("Flow (7ch)" if args.use_flow else "Baseline (5ch)")
-    print(f"Starting training | Mode: {mode} | Arch: {args.arch}")
+    print(f"Starting training | Mode: {mode} | Arch: {args.arch} | Seed: {args.seed}")
     print(f"Device: {DEVICE}")
 
     train(use_flow=args.use_flow, rgb_only=args.rgb_only, arch=args.arch,
-          inflate_stem=args.inflate_stem)
+          inflate_stem=args.inflate_stem, seed=args.seed)

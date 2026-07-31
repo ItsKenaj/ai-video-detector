@@ -107,6 +107,29 @@ performance, that's evidence the ceiling is representational, which *strengthens
 Decision point to discuss when we get here: CNN+LSTM vs. going straight to AIGVDet-style two-branch
 late fusion, which would also re-open the optical-flow question that phase 2 parked.
 
+## Step D0 — generator-diversity sweep (data composition, not architecture)
+
+Added after discussion during Step B: a distinct axis from backbone choice — does
+*training-generator coverage* (not dataset size) predict cross-generator generalization,
+independent of architecture? `training/single_generator_experiment.py` (train on 1
+generator) and `training/cross_generator_experiment.py` (train on 15 of 16) are already
+the two endpoints of this curve; nobody has swept the middle (2, 4, 8 generators).
+
+Run this on the single winning architecture from Step B (not swept per-arch — combinatorial
+cost on local hardware). For k in {1, 2, 4, 8, 15}: randomly sample k training generators
+(fixed held-out test generators across all k, so results are comparable), train, evaluate
+AUC on the held-out generators. If AUC keeps climbing all the way to k=15, more generator
+coverage is still the bottleneck and argues for real data expansion (cloud storage/compute,
+per the Compute section below) before further architecture work. If it plateaus early (e.g.
+by k=4-8), the false-negative gap is more likely representational — strengthens the case for
+Step C/AIGVDet/CMTA over just adding more generators.
+
+Needs a small new script (`training/generator_coverage_experiment.py`), adapting
+`CrossGenDataset`/`get_videos_by_generator` from `cross_generator_experiment.py` to sample
+an arbitrary train-generator subset instead of always "all but one." Separate from D1 below,
+though its result should inform whether D1's full leave-one-out re-run is the best use of
+compute or whether a smaller generator subset already captures most of the benefit.
+
 ## Step D — generalization validation (the metric that actually matters)
 
 **D1. Cross-generator, in-repo.** Re-run `training/cross_generator_experiment.py --arch X` for the
