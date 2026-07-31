@@ -67,6 +67,43 @@ MODELS = [
         "channels": 7,
         "description": "Full model with temporal consistency"
     },
+    # --- Step B backbone sweep (docs/EXPERIMENT_PLAN.md), all 5ch, seed=42 unless noted ---
+    {
+        "name": "resnet18_seed123",
+        "display": "ResNet18 (seed=123, noise floor)",
+        "arch": "resnet18",
+        "channels": 5,
+        "description": "Same config as main model, different seed only -- "
+                        "measures run-to-run noise floor, not a real variant"
+    },
+    {
+        "name": "resnet34",
+        "display": "ResNet34",
+        "arch": "resnet34",
+        "channels": 5,
+        "description": "Step B backbone sweep"
+    },
+    {
+        "name": "resnet50",
+        "display": "ResNet50",
+        "arch": "resnet50",
+        "channels": 5,
+        "description": "Step B backbone sweep"
+    },
+    {
+        "name": "efficientnet_b0",
+        "display": "EfficientNet-B0",
+        "arch": "efficientnet_b0",
+        "channels": 5,
+        "description": "Step B backbone sweep"
+    },
+    {
+        "name": "resnet18_inflated",
+        "display": "ResNet18 (inflated stem, A2)",
+        "arch": "resnet18",
+        "channels": 5,
+        "description": "Pretrained RGB stem kernels copied in instead of discarded"
+    },
 ]
 
 
