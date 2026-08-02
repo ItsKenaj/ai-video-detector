@@ -1,4 +1,4 @@
-# Session handoff — 2026-07-30 (updated late night, Step B complete)
+# Session handoff — 2026-07-31 (Step B2 complete, Step D1 in flight)
 
 Written at a clean breakpoint (Step A and Step B of the experiment plan both done;
 Step B's results are in and raise a real question the user needs to weigh in on before
@@ -6,9 +6,9 @@ Step C starts) so a fresh session can pick up with full context and no chat-hist
 dependency. Everything load-bearing is in git commits and `docs/`, not this file — this
 is a map to that, plus operational gotchas that aren't written down anywhere else.
 
-**Do not start Step C, Step D0, or Step D without the user's explicit go-ahead** — this
-was an explicit instruction while they stepped away (auto mode was scoped to Step B
-only), not a soft preference.
+**Do not start Step C or Step D0 without the user's explicit go-ahead** — an explicit
+instruction, not a soft preference. Step D1 (cross-generator on efficientnet_b0) *was*
+signed off and is running; see the Step D1 section below.
 
 ## Where things stand
 
@@ -182,36 +182,440 @@ baseline). Table also in `results/ablation_results.json` /
 | efficientnet_b0 | 0.9667 | 0.9137 | 27m42s |
 | resnet18 + inflated stem (A2) | 0.9459 | 0.8733 | 25m30s |
 
-**The critical finding: the noise floor is large.** Just re-running resnet18 with a
-different seed (nothing else changed) swung AUC by **3.3 points and accuracy by 5.1
-points** (0.9551→0.9221, 0.9030→0.8518) on this 371-video test split. That means:
-- resnet34's drop (-6.35 AUC vs. control) is almost certainly a real, large effect —
-  well outside the ~3.3-point noise band.
-- resnet50's drop (-0.66 AUC) and the inflated-stem drop (-0.92 AUC) are **within or
-  barely outside noise** — cannot confidently call either "worse than control" off one
-  run each.
-- efficientnet_b0's gain (+1.16 AUC) is also **within the measured noise band** — it's
-  the best number in the table, but one seed's worth of "best" isn't enough to call it
-  a real win over resnet18 given a 3.3-point floor already observed.
+**The conclusions drawn from this single-seed table were wrong — superseded by Step B2
+below.** Re-running resnet18 at seed=123 swung AUC 3.3 points, and that 3.3-point spread
+was recorded here as "the noise floor," a global property of the setup. Three matched
+seeds per arm (Step B2) show it is not global — it is *resnet18-specific*. Judging other
+arms' margins against resnet18's spread was comparing against the wrong reference
+distribution, and it produced a sign error on resnet50. This table is kept as the record
+of what one seed per arm looked like; **read Step B2 for the conclusions that hold.**
 
-**Implication, not yet acted on**: before trusting any Step B ranking (and definitely
-before picking a "winner" to carry into Step D0/D), efficientnet_b0 and resnet50 need at
-least one more seed each to see if their results replicate — one run per arm is not
-enough evidence given the measured noise floor. This should be the first thing discussed
-with the user, not assumed.
+## Step B2 — 3 matched seeds per arm (real, logged, 2026-07-31)
+
+User's call after seeing the Step B noise finding: replicate before ranking. Scope pruned
+to the three live candidates (resnet34 was already out at -6.35 AUC, ~2x any observed
+noise band; the inflated stem was set aside as a stem-init question orthogonal to
+backbone choice, to be re-tested on the winner). Seeds {42, 123, 7}, matched across arms
+so arm-vs-arm differences are paired. Same dataset/splits/hyperparameters as Step B.
+
+| arch | seed 42 | seed 123 | seed 7 | mean AUC | SD | mean Acc | FN counts | ckpt |
+|---|---|---|---|---|---|---|---|---|
+| resnet18 | 0.9551 | 0.9221 | 0.9402 | 0.9391 | 1.65 pts | 0.8688 | 21 / 41 / 49 | 45 MB |
+| resnet50 | 0.9485 | 0.9443 | 0.9429 | 0.9452 | 0.29 pts | 0.8778 | 37 / 37 / 35 | 94 MB |
+| **efficientnet_b0** | **0.9667** | **0.9589** | **0.9618** | **0.9625** | 0.40 pts | **0.9102** | 25 / 23 / 22 | **16 MB** |
+
+Paired t-tests on matched-seed AUC differences (df=2):
+- efficientnet_b0 vs resnet50: **-1.72 pts, p=0.0063** — decisive
+- efficientnet_b0 vs resnet18: -2.33 pts, p=0.086 — same sign 3/3, but resnet18's own
+  variance is too large for significance at n=3
+- resnet18 vs resnet50: p=0.55 — indistinguishable
+
+Variance ratios (F, df 2,2, one-sided): resnet18/resnet50 = 32.3 (p=0.030);
+resnet18/efficientnet_b0 = 17.4 (p=0.055); efficientnet_b0/resnet50 = 1.9 (p=0.35).
+
+**Conclusions that hold:**
+1. **efficientnet_b0 is the Step B winner.** It wins 6 of 6 matched-seed comparisons, and
+   its *worst* seed (0.9589) beats resnet50's best (0.9485) and every resnet18 run
+   including the lucky seed 42. It also has the lowest and tightest false-negative counts
+   (22-25 vs resnet50's 35-37), trains faster than resnet50, and its checkpoint is 6x
+   smaller.
+2. **The noise floor is architecture-specific.** resnet18 is the unstable one (SD 1.65
+   pts); resnet50 (0.29) and efficientnet_b0 (0.40) are statistically indistinguishable
+   from each other and ~4-5x tighter. Do not carry a single global "noise floor" number
+   into later steps — measure it per-arm, or use paired differences.
+3. **Step B's resnet50 result was a sign error.** Single-seed read it as -0.66 AUC
+   *below* control; across three seeds its mean is +0.61 *above* resnet18's, because
+   resnet18's seed 42 was the high outlier of its own three runs.
+4. Caveat on (2): an SD from n=3 is very imprecise (95% interval spans roughly half to
+   six times the estimate). The defensible claim is "resnet18's instability is real and
+   large, and the other two showed nothing comparable," not a precise stability ratio.
+5. **All of this is still in-distribution.** efficientnet_b0 is the best model at
+   classifying held-out videos from generators it trained on. Nothing here shows it
+   generalizes better to an *unseen* generator — that is what D1 measures.
+
+## Step D1 — cross-generator: DONE, and it's the most important result so far (2026-08-01)
+
+`cross_generator_experiment.py --arch efficientnet_b0`, leave-one-generator-out, all 16
+folds, EPOCHS=3. Full per-fold JSON in `results/cross_generator/folds/`, aggregate in
+`results/cross_generator/results_efficientnet_b0.json`.
+
+| held-out generator | AUC | | held-out generator | AUC |
+|---|---|---|---|---|
+| Latte | **0.5261** | | VideoPoet | 0.9330 |
+| Veo | **0.5714** | | Text2VideoZero | 0.9630 |
+| OpenSora | **0.6693** | | SEINE | 0.9669 |
+| Pika | **0.7480** | | SVD | 0.9715 |
+| CogVideoX5B | 0.8278 | | BDAnimateDiffLightning | 0.9734 |
+| RunwayML | 0.8788 | | DynamicCrafter | 0.9832 |
+| ZeroScope | 0.8947 | | VideoCrafter2 | 0.9873 |
+| ModelScope | 0.8999 | | StableDiffusion | 0.9896 |
+
+**mean 0.8615 · median 0.9165 · std 0.1476 · range 0.5261–0.9896**
+**4/16 folds below 0.75 AUC. 8/16 below 0.90.**
+
+**What this establishes — the number phase 4 was created to produce:**
+1. **The in-distribution/generalization gap is real and large.** 0.9625 in-distribution
+   (Step B2) vs 0.8615 mean cross-generator — a ~10-point drop on the *average*, and a
+   ~44-point drop against the worst generator.
+2. **The worst case is near-chance, not merely degraded.** Latte 0.5261 and Veo 0.5714 are
+   close enough to 0.50 that the model's scores carry almost no information about whether
+   those clips are synthetic. This is a qualitatively different failure from "a bit worse."
+3. **Per-generator transfer varies enormously and continuously** (0.53 → 0.99, std 0.15).
+   There is no clean "hard generator" cluster to exclude or special-case — competence is
+   generator-specific across the whole range. Note this std is ~10-50x the Step B2 *seed*
+   noise floors, so which generator you hold out matters far more than which seed you use.
+4. **Do not quote the mean alone.** It blends near-chance and near-perfect folds into a
+   number that describes neither. Report the distribution, or at minimum mean + min + the
+   count below 0.75.
+5. **This validates the decision not to ship.** The false negative that opened phase 4 was
+   not bad luck; on a quarter of unseen generators this model is close to useless.
+
+**Caveats that qualify the exact numbers (not the shape of the finding):** one seed per
+fold; EPOCHS=3 with last-epoch weights and no val-based checkpoint selection (weaker than
+the Step B2 recipe, so these are likely pessimistic vs. a tuned per-fold model); each fold
+tests 75 synthetic + 397 real, so per-fold accuracy is near-meaningless (all-real scores
+0.841) — AUC is the only readable metric here.
+
+**Open follow-ups this suggests (none started, all need user go-ahead):** why Latte/Veo/
+OpenSora specifically; whether resnet18/resnet50 show the *same* per-generator profile
+(cheap-ish to check and would tell us whether the weakness is architectural or inherent to
+the features); whether the Step D2 Kaggle set's Runway/Kling/Sora clips line up with the
+RunwayML fold's 0.8788.
+
+### Making it runnable required three changes
+
+- **Bug fix (real, pre-existing):** the script crashed immediately with
+  `NameError: name 'nn' is not defined` at `train_model()`. Step A deleted this file's
+  local `get_model()` (which used `nn.Conv2d`/`nn.Linear`) and removed the now-apparently
+  unused `import torch.nn as nn` with it, but `train_model()` still needs `nn` for
+  `BCEWithLogitsLoss`. **So this script has been broken since Step A and nobody noticed** —
+  Step A's "regression test passed exactly" covered `evaluate_videos.py` only, and this
+  entry point was never executed afterward. Lesson: run every refactored entry point at
+  least once, even briefly.
+- **`--seed` flag added.** The script previously hardcoded seed 42. Given Step B2, an
+  unseeded/unvaryable cross-generator run would produce 16 fold numbers with unknown
+  error bars.
+- **Per-fold resume added.** Results were only written after all 16 folds completed, and
+  a full run is ~5h against an external kill that lands around ~60min (see below). Each
+  fold now writes `results/cross_generator/folds/{arch}_seed{seed}_{gen}.json` as soon as
+  it finishes and is skipped on restart. Fold seeds derive from a *sorted* generator
+  position (not `hash()`, which Python salts per process) so a resumed run reproduces an
+  uninterrupted one — necessary because `real_test` is sampled from the global RNG inside
+  the loop.
+
+**Known-broken, deliberately NOT fixed:** `training/single_generator_experiment.py:149`
+has the identical missing-`nn`-import bug from the same Step A cause. Left alone per the
+"flag, don't silently fix out-of-scope breakage" rule — user has not ruled on it.
+
+**Correction (2026-08-01):** an earlier version of this file claimed this bug "blocks Step
+D0." **It does not.** D0 needs a *new* script (`generator_coverage_experiment.py`) adapting
+`CrossGenDataset`/`get_videos_by_generator`/`train_model`/`evaluate_model` from
+`cross_generator_experiment.py` — all of which are in the file already fixed for D1.
+`single_generator_experiment.py` appears in the D0 plan text only as a conceptual endpoint
+of the coverage curve (train-on-1), not as a dependency. The bug is still worth fixing, but
+it gates nothing currently planned.
+
+## Frame-count confound: found, quantified, largely CLEARED — and Step C deferred (2026-08-01)
+
+**The confound is real in the metadata.** `preprocessing/run_preprocessing.py:7` sets
+`EVERY_N_FRAMES = 10`, so extracted frame count is a proxy for source clip duration, and
+duration splits almost perfectly by class. Real: median 30 extracted frames. Eleven of
+sixteen generators: median 1-3 (75 videos have exactly one frame).
+**Predicting the label from frame count alone gives AUC 0.9466**, vs the trained model's
+0.9625. Training frames are 79.7% real (23,290 vs 5,942) despite videos being balanced
+1193/1200.
+
+**But the model is NOT exploiting it — checked, not assumed.** Two analyses on the existing
+efficientnet_b0 runs (no retraining, uses the `per_video.json` scores):
+- Correlation between frame count and score *within* each class, 3 seeds: +0.026, -0.016,
+  +0.142, +0.016, +0.067, -0.090. No systematic relationship.
+- AUC on duration-matched videos (>=15 frames, both classes) vs full AUC: 0.9769/0.9667,
+  0.9492/0.9589, 0.9563/0.9618. **Mean delta -0.002.**
+
+**Step B2 / D1 / D0 results therefore stand.** The generator-level r=-0.466 between median
+frame count and D1 AUC reflects *which* generators produce long clips, not the model reading
+duration. (Caveat: only 42 synthetic videos in the duration-matched subset — wide error bars.)
+The frame-level imbalance remains the most likely explanation for the FN bias seen in every
+arm.
+
+**Source-clip probe — the temporal signal exists, the stride discards it:**
+
+| generator | source frames | fps | duration | yielded at stride 10 |
+|---|---|---|---|---|
+| Latte | 16 | 8 | 2.0s | 1.6 |
+| ModelScope | 16 | 8 | 2.0s | 1.6 |
+| SEINE | 21 | 8 | 2.7s | 2.1 |
+| StableDiffusion | 25 | 7 | 3.6s | 2.5 |
+| Veo | 194 | 30 | 6.5s | 19.4 |
+| REAL | 292 | 29 | 10.0s | 29.2 |
+
+Note frame rate also differs by class (7-8 fps short generators vs ~29 fps real), so
+index-based sampling would compare motion at different time scales. An fps confound has
+already cost this project a debugging round on the flow branch (`docs/PIPELINE.md`,
+"fps-normalized flow").
+
+### Decision (user, 2026-08-01): Step C DEFERRED, no re-preprocessing yet
+
+Wait for the dataset-sourcing agent before touching preprocessing — if new datasets supply
+long synthetic clips, the short-generator problem shrinks on its own and we avoid
+preprocessing twice. **Nothing was re-extracted; `data/features/` is untouched.**
+
+Two design points settled in that discussion, to carry into Step C when it starts:
+
+1. **Rejected: gating the temporal branch on frame count** (e.g. low count -> CNN-only,
+   high count -> fusion). The gating variable *is* the leak — routing on frame count means
+   the routing decision itself carries 0.9466 AUC of label information. The CNN-only path
+   would be exercised almost entirely by synthetic videos (11/16 generators at 1-3 frames;
+   real videos are 98.7% >=8 frames) and learn "default synthetic"; the fusion path would
+   see mostly real and learn "default real." A long Sora clip then routes to the
+   real-biased path — reproducing the exact false negative that opened phase 4, via control
+   flow instead of weights. General principle: a data confound about *data availability*
+   cannot be fixed in the architecture, because any mechanism that adapts to availability
+   encodes it. Note also that fusion *amplifies* a leaky branch rather than diluting it —
+   a branch with a 0.9466 shortcut validates well, so the fusion layer weights it heavily.
+
+2. **The two branches need different sampling, and that's fine** (user's point, correct).
+   Artifacts can occur anywhere in a clip, so the *spatial* branch should keep full-video
+   coverage — which it already does (every 10th frame across the whole clip, mean-pooled;
+   nothing about Step C needs to change it). The *temporal* branch models frame-to-frame
+   motion, so it needs fixed-length, time-matched windows or it learns time scale rather
+   than incoherence. Proposed reconciliation for later: spatial keeps full-video strided
+   coverage; temporal takes a *fixed number* of fixed-length windows at different offsets,
+   so late-occurring temporal artifacts are still seen without letting clip length leak.
+
+**Not settled / open for when Step C starts:** exact T and window duration; whether to
+re-extract at all vs rely on new data; CNN+LSTM vs AIGVDet-style two-branch late fusion
+(the decision point flagged at `docs/EXPERIMENT_PLAN.md` Step C).
+
+## Step D0 — generator-coverage sweep: DONE (2026-08-01)
+
+`training/generator_coverage_experiment.py` (new). Fixed held-out set of four generators
+spanning D1's difficulty range (Latte 0.5261, Pika 0.7480, ModelScope 0.8999,
+StableDiffusion 0.9896), never in any training subset. k in {1,2,4,8,12} drawn from the
+remaining 12, 3 draws per k (1 at k=12, the only possible draw). efficientnet_b0, EPOCHS=3.
+Results in `results/generator_coverage/`.
+
+| k | n | mean AUC | spread | Latte | Pika | ModelScope | StableDiffusion |
+|---|---|---|---|---|---|---|---|
+| 1 | 3 | 0.5215 | 0.070 | 0.450 | 0.498 | 0.560 | 0.577 |
+| 2 | 3 | 0.5594 | 0.135 | 0.349 | 0.557 | 0.505 | 0.827 |
+| 4 | 3 | 0.6657 | 0.056 | 0.480 | 0.666 | 0.654 | 0.863 |
+| 8 | 3 | 0.7255 | 0.038 | 0.450 | 0.657 | 0.844 | 0.950 |
+| 12 | 1 | 0.7609 | — | 0.398 | 0.728 | 0.949 | 0.969 |
+
+**k=1 to k=12 change: StableDiffusion +0.392, ModelScope +0.389, Pika +0.230, Latte -0.052.**
+
+**The headline: the aggregate curve is misleading, and the per-generator split is the
+finding.** Read only the mean column and the answer is "coverage works, keep adding
+generators, 0.52 -> 0.76." Read the per-generator columns and the answer is that the climb
+comes almost entirely from generators that acquire a *lineage relative* in the training
+pool as k grows:
+
+- **StableDiffusion** climbs hardest, and SVD (Stable Video Diffusion, same lineage) enters
+  the pool at higher k. It already hit 0.945 back at k=2 in the one draw containing SVD.
+- **ModelScope** climbs hardest after it, and its derivative **ZeroScope** appears in all
+  three k=8 draws and in k=12, in none of the k<=4 draws.
+- **Latte has no relative anywhere in the 12-generator pool, and it does not improve at
+  all.** 0.450 at k=1, 0.398 at k=12 — flat at or below chance across a 12x increase in
+  training-generator count. It never once cleared 0.58 in any of the 13 runs.
+
+**What this means for the "expand to more generators" strategy:** more generators reliably
+raise the *average* metric, and reliably do nothing for a genuinely novel generator with no
+relative in the training set. Those are different claims and only the first is supported.
+Since the frontier generators we actually care about (Sora, Veo, Kling, Runway Gen-3) are
+precisely the ones unlikely to have a close relative in any open dataset, the coverage
+strategy optimizes the number that looks good while leaving the failure mode that started
+phase 4 untouched. **Expansion is worth doing, but it is not a fix, and the aggregate
+cross-generator AUC should not be used to claim it is.**
+
+**Independent corroboration of the lineage effect.** This was first seen in the family
+hold-out experiment below (ZeroScope collapsing 24 points when its parent ModelScope left
+training). D0 reproduced it twice more, unprompted, in a different generator pair
+(StableDiffusion/SVD) and via a different mechanism (relatives *entering* training rather
+than leaving). That moves it from a post-hoc observation to the most replicated finding in
+this phase.
+
+**Caveats:** k=12 is a single draw (only one possible) and is the least reliable point.
+Draw-to-draw spread at k=2 was 0.135 — larger than the k=1->k=2 gap — so low-k points need
+their error bars respected; this is why 3 draws per k was non-negotiable and why the
+original single-draw D0 design in the plan would have produced a fictional curve. All runs
+are EPOCHS=3, last-epoch weights, no val-based checkpoint selection, matching D1's recipe
+rather than Step B2's stronger one.
+
+**Notable secondary result:** at k=1 the model is at or below chance on all four held-out
+generators (mean 0.4801 trained on OpenSora alone; Latte 0.3719, StableDiffusion 0.4365).
+A single-generator detector does not merely fail to transfer — it learns something that
+*inverts* on unseen generators.
+
+## Family hold-out experiment (2026-08-01) — hypothesis proposed AND refuted same session
+
+**The hypothesis (mine, post-hoc, now dead):** reading D1's results, the three
+transformer/DiT generators (Latte, OpenSora, CogVideoX5B) were exactly the three hardest
+held-out folds of the twelve whose architecture family is known, with the nine U-Net
+latent-diffusion generators filling the entire easy end. Proposed explanation: transformer
+generators are underrepresented in training (3/16), so the model never learned their
+signature — which would also explain the Runway/Kling/Sora false negative, since frontier
+closed models are likely transformer-based.
+
+**The test** (`training/family_holdout_experiment.py`, new): two arms, each removing three
+generators from training and scoring each held-out generator separately. Both arms use
+seed 42 and consume RNG identically before sampling the real test set, so they share the
+exact same 397 real test videos and the same 1771-video training-set size — the arms are
+matched.
+
+| arm | held out | D1 fold | arm AUC | change |
+|---|---|---|---|---|
+| A: all transformers removed | Latte | 0.5261 | 0.5347 | +0.009 |
+| | OpenSora | 0.6693 | 0.7486 | +0.079 |
+| | CogVideoX5B | 0.8278 | 0.9148 | +0.087 |
+| | | | **mean** | **+0.058** |
+| B: 3 U-Nets removed (6 remain) | ZeroScope | 0.8947 | 0.6516 | -0.243 |
+| | ModelScope | 0.8999 | 0.7182 | -0.182 |
+| | Text2VideoZero | 0.9630 | 0.8930 | -0.070 |
+| | | | **mean** | **-0.165** |
+
+**Result: the hypothesis is refuted.** Removing the *entire* transformer family from
+training did not hurt held-out transformer detection — it slightly helped. The other two
+transformer generators had been contributing ~nothing to detecting the third.
+Within-transformer-family transfer is approximately zero. Meanwhile removing a third of
+the U-Nets cost 16.5 points on held-out U-Nets.
+
+**Known flaw in arm B, stated so nobody over-reads it:** the three U-Nets were chosen for
+"headroom" without accounting for lineage, and **ZeroScope is a fine-tune of ModelScope**.
+Holding out both removes each one's nearest neighbour. The within-arm ordering matches that
+story exactly (ZeroScope -0.243, ModelScope -0.182, unrelated Text2VideoZero only -0.070).
+So arm B conflates *family* with *lineage*; the defensible claim from it is
+"**near-duplicate generators prop each other up**," not "family membership helps." Arm A is
+the trustworthy half — no comparable lineage relationship among its three.
+
+**Two comparisons that are NOT clean, and why the conclusion survives anyway:** the
+`drop_vs_d1` column compares against D1 folds that used different per-fold real-test
+subsets and different training seeds, so those magnitudes are noisy. The arm-A-vs-arm-B
+comparison *is* matched, and a 22-point gap is far outside anything seed/subset noise
+produced elsewhere in this project (worst observed: 3.3 pts in-distribution).
+
+**Strategic consequence — this complicates the "just train on more generators" plan.**
+Breadth per se is not what paid off here; *similarity to the target* is. Stacking more
+transformer-based generators may buy much less than expected. Any expansion argument now
+has to say which generators and why, not just "more."
+
+**Consequence for D0:** it must report per-held-out-generator results, not a single
+coverage curve — any curve will be dominated by whether the held-out generator happens to
+have a close relative in the sampled training subset.
+
+## Per-video score analysis (2026-08-01, enabled by the `per_video.json` change)
+
+All 9 Step B2 checkpoints were re-evaluated to backfill per-video scores. **Every AUC
+reproduced exactly**, which doubles as a regression test that the persistence change is
+inert for the existing metrics.
+
+**Finding 1 — the false negatives are mostly *different videos* every run.** Jaccard
+overlap of the FN sets across an architecture's three seeds:
+
+| arch | FN counts | wrong in all 3 | wrong in any | Jaccard |
+|---|---|---|---|---|
+| resnet18 | 21 / 41 / 49 | 12 | 65 | 0.185 |
+| resnet50 | 37 / 37 / 35 | 13 | 64 | 0.203 |
+| efficientnet_b0 | 25 / 23 / 22 | 9 | 42 | 0.214 |
+
+Only **3 videos out of 371** are misclassified by all 9 runs. So this is not a stable set
+of "hard clips" the model reliably fails — the per-video decision on synthetic content is
+genuinely unstable run to run. The union of an architecture's mistakes is 1.5-3x any
+single run's mistake count.
+
+**This corrects an earlier reading in this file.** resnet50's near-identical FN *counts*
+(37/37/35) were noted as evidence it was the stable architecture. That was wrong — the
+counts are stable but the *identities* churn just as much as resnet18's (pairwise Jaccard
+0.30-0.41). Stable error counts are not stable errors. Any future claim about model
+stability needs to compare error sets, not error counts.
+
+**Finding 2 — in-distribution per-generator error rate does NOT predict cross-generator
+collapse.** Pearson r between efficientnet_b0's in-distribution FN rate per generator and
+that generator's D1 held-out AUC is **-0.505** (n=16) — the right direction, but the
+important part is where it breaks:
+
+| generator | in-dist FN rate | D1 held-out AUC |
+|---|---|---|
+| OpenSora | 36.1% | 0.6693 |
+| CogVideoX5B | 33.3% | 0.8278 |
+| **Veo** | **13.9%** | **0.5714** |
+| **Latte** | **13.9%** | **0.5261** |
+| BDAnimateDiffLightning | 0.0% | 0.9734 |
+| RunwayML | 2.8% | 0.8788 |
+
+Latte and Veo — the two near-chance D1 folds — look completely unremarkable
+in-distribution, mid-pack at 13.9%. **You cannot find the generators that will fail on
+hold-out by looking at which generators the model gets wrong in-distribution.** That
+closes off the cheapest imaginable shortcut for predicting generalization failure, and it
+is consistent with the deeper phase-4 point: in-distribution metrics do not answer
+out-of-distribution questions, even at per-generator granularity.
+
+**Heavy caveat on Finding 2:** each generator contributes only **12 test videos**, so one
+video is 8.3% and these FN rates are extremely noisy. r = -0.505 on estimates that coarse
+is weak evidence. The specific Latte/Veo counterexample is the durable part (they are
+mid-pack in-distribution but near-chance held out, a large gap that noise this size cannot
+manufacture); the correlation coefficient itself should not be quoted as a finding.
+
+## Other changes this session
+
+- **`evaluate_videos.py` now persists per-video scores** to `per_video.json` alongside
+  the existing `metrics.json` (whose keys are unchanged). Previously the video-level
+  scores were computed and thrown away, which made paired comparisons between runs,
+  non-0.5 thresholds, and "which specific videos did this run get wrong" all
+  unanswerable without re-running inference. `evaluate_video_level()` now also returns
+  video ids (6-tuple instead of 5); both callers are internal to that file.
+- **Finding worth acting on, not yet acted on:** the threshold is hardcoded at 0.5
+  (`evaluate_videos.py:129`) and never tuned on val. Across resnet18's three seeds, FP
+  and FN move in *opposite* directions (FP 15/14/6 against FN 21/41/49) — seeds 123 and 7
+  have identical accuracy (both exactly 55 errors) with completely different error
+  composition. That is runs landing at different operating points on a similar ROC curve,
+  not different discriminative power. Accuracy@0.5 is therefore a noisier ranking metric
+  than AUC and inflates the apparent noise floor. Every arm is also strongly FN-biased —
+  the same failure mode phase 4 exists to fix.
 
 ## Immediate next step
 
-**Stop and wait for the user.** Auto mode was explicitly scoped to "train the Step B
-models and evaluate them" only — do not start Step C (temporal CNN+LSTM), Step D0
-(generator-diversity sweep, added to `docs/EXPERIMENT_PLAN.md` this session — see that
-file), or Step D (cross-generator re-run) without their go-ahead. The noise-floor
-finding above is the first thing to raise with them: it changes how much confidence to
-place in "efficientnet_b0 won," and probably means at least one more seed per top
-candidate before picking what moves on to Step D0/C.
+**D1 is done — read its section above first.** The headline: 0.8615 mean cross-generator
+AUC vs 0.9625 in-distribution, with 4 of 16 generators below 0.75 and two essentially at
+chance. That is the generalization number phase 4 existed to produce, and it confirms the
+model should not ship.
 
-Also uncommitted at this point (gitignored `results/checkpoints/*`, `results/video_eval/*`
-don't need committing, but two source files do): `training/train_baseline.py` (added
-`--seed` flag) and `training/generate_ablation_table.py` (added the 5 new MODELS
-entries). Left uncommitted intentionally per this session's "explicit per-action
-approval before commit/push" convention.
+The natural next question is *what to do about it*, and D1 doesn't answer that on its own.
+The three live options, none started:
+- **Step C / architecture** — if the ceiling is representational, temporal modelling
+  (CNN+LSTM, or the AIGVDet/CMTA candidates in `docs/PROVENANCE.md:48-67`) is the lever.
+  D1's result is consistent with this but doesn't isolate it.
+- **Step D0 / data composition** — does more *generator coverage* fix it? Blocked on the
+  `single_generator_experiment.py` bug and the two-variance-sources design problem.
+- **Diagnose the failures directly** — run the same 16 folds on resnet18/resnet50 and
+  compare per-generator profiles. If all three architectures fail on Latte/Veo/OpenSora,
+  the weakness is in the 5-channel feature representation, not the backbone, which would
+  point hard at Step C and cheaply rule out "just pick a better backbone." This is the
+  option I'd argue for first: it's the same harness already working, and it discriminates
+  between the other two hypotheses rather than assuming one.
+
+**Still gated on explicit user go-ahead — do not start:** Step C (temporal CNN+LSTM) or
+Step D0 (generator-diversity sweep). Note that Step C's own precondition in
+`docs/EXPERIMENT_PLAN.md` is stated in terms of *cross-generator* performance, so it was
+never evaluable from Step B alone; D1's result is what actually informs it. Step D0
+additionally needs the `single_generator_experiment.py` bug fixed and its two-stacked-
+variance-sources design problem resolved first.
+
+**Decisions still open (asked, not answered):**
+- Whether to fix `single_generator_experiment.py`'s missing `nn` import.
+- Whether to adopt a val-tuned threshold instead of the hardcoded 0.5.
+
+**Uncommitted** (gitignored `results/checkpoints/*`, `results/video_eval/*`,
+`results/cross_generator/*` don't need committing; source files do):
+- `training/cross_generator_experiment.py` — `nn` import fix, `--seed`, per-fold resume
+- `training/evaluate_videos.py` — per-video score persistence
+- `HANDOFF.md`, `docs/EXPERIMENT_PLAN.md` — this session's corrections
+- (also dirty, unrelated noise: `.DS_Store`; `splits/` is still untracked as before)
+
+Note: the previous version of this file listed `training/train_baseline.py` and
+`training/generate_ablation_table.py` as uncommitted. **That was stale** — both were in
+fact committed in `3708ff7`. Verified with `git show HEAD:...`. Worth remembering that
+this file's own claims need checking against git rather than trusting.
+
+Left uncommitted intentionally: commits need explicit per-action approval, and the user
+went to bed having approved everything *except* the commit itself.

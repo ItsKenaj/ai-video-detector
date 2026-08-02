@@ -96,6 +96,40 @@ Record for each arm: test AUC/Acc **and** wall-clock train time on MPS (feeds th
 decision). Fix the seed, or run the control twice, so we know the run-to-run noise floor before
 reading any difference as real — on a 371-video test split, a 1-point AUC gap may be nothing.
 
+### Result: DONE, but one seed per arm was not enough (see Step B2)
+
+Running the control twice was the right instinct and it *did* catch a large noise floor — but
+the way that number was then used was wrong. The 3.3-point resnet18 spread was treated as a
+global property of the setup and every other arm's margin was judged against it. It is not
+global: it is resnet18's. Judging arm B's margin against arm A's variance is the wrong reference
+distribution. **The correct comparison is the paired per-seed difference between arms**, which
+requires the same seed set on every arm.
+
+**Amendment to this step's method, for reuse in D0/D1 and anywhere else:** run ≥3 *matched*
+seeds per arm and compare paired differences. Do not carry a single global "noise floor" number
+between architectures. Also prefer AUC over accuracy@0.5 for ranking — the hardcoded threshold
+(`evaluate_videos.py:129`) makes accuracy the noisier metric (FP and FN slide in opposite
+directions across seeds), and it inflates the apparent floor.
+
+## Step B2 — 3 matched seeds per arm (DONE)
+
+Pruned to `resnet18` / `resnet50` / `efficientnet_b0` (resnet34 was already out at -6.35 AUC;
+the inflated stem is a stem-init question orthogonal to backbone choice, to be re-tested on the
+winner). Seeds {42, 123, 7}, matched. Full table and statistics in `HANDOFF.md`.
+
+**Winner: `efficientnet_b0`** — mean AUC 0.9625 (SD 0.40 pts) vs resnet50's 0.9452 (0.29) and
+resnet18's 0.9391 (1.65). Wins 6/6 matched-seed comparisons; its worst seed beats the others'
+best. Paired t vs resnet50: -1.72 pts, p=0.0063. Also the lowest false-negative counts (22-25),
+faster than resnet50, and a 16MB checkpoint vs 94MB.
+
+Two corrections this forces on the rest of the plan:
+- **resnet50 was a sign error under one seed** (read as -0.66 below control; actually +0.61
+  above across three seeds, because resnet18's seed 42 was its own high outlier).
+- **Step D0's "single winning architecture" assumption (below) now holds** — there is a clear
+  winner. It would not have held on the single-seed table.
+
+Still in-distribution. Nothing here speaks to unseen-generator performance; that is D1.
+
 ## Step C — temporal architecture (CNN+LSTM)
 
 Bigger lift: needs a new dataset path yielding frame *sequences* rather than the independent-frame
@@ -103,6 +137,12 @@ sampling in `training/dataset_loader.py:146-217`, and video-level loss instead o
 Do not start until B's results are in — if B shows backbone choice barely moves cross-generator
 performance, that's evidence the ceiling is representational, which *strengthens* the case for C
 (and for the `docs/PROVENANCE.md:48-67` candidates: AIGVDet late fusion, CMTA).
+
+**Ordering correction: this step is numbered before D but must run after D1.** Its own
+precondition above is phrased in terms of *cross-generator* performance, and Step B only ever
+produced in-distribution numbers — so the gate was never evaluable from B alone. D1 is what
+supplies the evidence that decides whether C is worth its (large) cost. Numbering here is not
+execution order; the real order is A → B → B2 → D1 → (C or D0, informed by D1).
 
 Decision point to discuss when we get here: CNN+LSTM vs. going straight to AIGVDet-style two-branch
 late fusion, which would also re-open the optical-flow question that phase 2 parked.
@@ -130,10 +170,82 @@ an arbitrary train-generator subset instead of always "all but one." Separate fr
 though its result should inform whether D1's full leave-one-out re-run is the best use of
 compute or whether a smaller generator subset already captures most of the benefit.
 
+### RESULT (DONE, efficientnet_b0, 13 runs) — coverage helps the average, not the failures
+
+Fixed held-out set (Latte, Pika, ModelScope, StableDiffusion), k in {1,2,4,8,12}, 3 draws per k.
+Mean held-out AUC: **0.5215 (k=1) -> 0.5594 -> 0.6657 -> 0.7255 -> 0.7609 (k=12)**.
+
+Taken alone that curve endorses "train on more generators." The per-generator split does not:
+**StableDiffusion +0.392, ModelScope +0.389, Pika +0.230, Latte -0.052** from k=1 to k=12.
+The climb tracks whether a held-out generator gains a *lineage relative* in the training pool
+(SVD for StableDiffusion; ZeroScope for ModelScope, present in all k>=8 draws and no k<=4 draw).
+Latte has no relative in the pool and is flat at chance across a 12x increase in generator count,
+never clearing 0.58 in any of the 13 runs.
+
+**Conclusion: generator coverage raises the aggregate metric and does nothing for a genuinely
+novel generator.** Since the generators that matter commercially (Sora, Veo, Kling, Runway Gen-3)
+are the least likely to have close relatives in open datasets, data expansion is worth doing but
+must not be sold as a fix for the phase-4 failure mode. Report per-generator, never the mean alone.
+
+This also retires the k-sweep's original framing: the interesting variable turned out to be
+*lineage proximity between training and target*, not generator count. A future version of this
+experiment should sweep proximity directly rather than k.
+
+**Blockers / design fixes before this is worth any compute:**
+1. ~~`single_generator_experiment.py` is broken and D0 depends on it.~~ **Retracted** — that
+   script is only a conceptual endpoint here, not a dependency. The new
+   `generator_coverage_experiment.py` adapts `CrossGenDataset`/`get_videos_by_generator`/
+   `train_model`/`evaluate_model` from `cross_generator_experiment.py`, which was fixed and made
+   resumable during D1. (`single_generator_experiment.py:149` *is* still broken — missing `nn`
+   import — but it gates nothing currently planned.)
+2. **The design has two stacked variance sources, not one.** "Randomly sample k training
+   generators" varies by seed *and* by which generators got drawn, and generator-choice variance
+   is probably the larger of the two. As written, the k = {1,2,4,8,15} curve could be pure noise.
+   It needs multiple generator draws per k *and* multiple seeds per draw — which multiplies the
+   cost substantially and should be re-sized before committing. Step B2 established the seed
+   half of this empirically; the generator-draw half is still unmeasured.
+
 ## Step D — generalization validation (the metric that actually matters)
 
 **D1. Cross-generator, in-repo.** Re-run `training/cross_generator_experiment.py --arch X` for the
 top 2-3 candidates from B. This is the primary ranking signal.
+
+### RESULT (DONE, efficientnet_b0, 16/16 folds)
+
+**mean 0.8615 · median 0.9165 · std 0.1476 · range 0.5261–0.9896. 4/16 folds below 0.75 AUC.**
+Worst: Latte 0.5261, Veo 0.5714, OpenSora 0.6693, Pika 0.7480. Best: StableDiffusion 0.9896,
+VideoCrafter2 0.9873, DynamicCrafter 0.9832. Full table in `HANDOFF.md`; per-fold JSON in
+`results/cross_generator/folds/`.
+
+Against Step B2's 0.9625 in-distribution, that is a ~10-point drop on average and near-chance
+performance on two of sixteen generators. **This is the number this plan was written to produce,
+and it says the model does not generalize well enough to ship.** It also retroactively explains
+the Runway/Kling/Sora false negative that triggered phase 4 — not a fluke, but the expected
+behaviour on a quarter of unseen generators.
+
+Two methodological notes for anyone reading these numbers:
+- **The per-generator std (0.1476) is ~10-50x the Step B2 seed noise floors (0.29-1.65 pts).**
+  Which generator is held out matters vastly more than which seed is used. Any future
+  cross-generator comparison must control for generator identity before seed.
+- **Per-fold accuracy is near-meaningless** — each fold tests 75 synthetic against 397 real, so
+  predicting "all real" scores 0.841. Only AUC is readable. (This is a pre-existing property of
+  the script's test-set construction, not something introduced here.)
+
+*Three changes were needed to make this script runnable at all* — details in `HANDOFF.md`:
+- **It was broken.** `NameError: name 'nn' is not defined` — Step A removed the `nn` import along
+  with this file's local `get_model()`, but `train_model()` still needs it for the loss. The
+  script had not been executed since the refactor, so the break went unnoticed; Step A's
+  regression test only covered `evaluate_videos.py`.
+- **`--seed` added** (was hardcoded to 42). Given Step B2, per-fold numbers from a single
+  unvaryable seed would have unknown error bars.
+- **Per-fold resume added.** Results were written only after all 16 folds; a ~5h run against this
+  machine's ~60min external kill would never have completed. Folds now persist individually and
+  are skipped on restart, with fold seeds derived from sorted generator position (not `hash()`,
+  which Python salts per process) so resumed runs reproduce uninterrupted ones.
+
+Note the metric asymmetry when reading the result: D1 folds hold out ~75 synthetic videos each,
+far smaller than the 371-video test split, so per-fold noise is likely *worse* than the Step B2
+floors. Trust the 16-fold mean well before any individual fold.
 
 **D2. External Kaggle set — report raw AND confound-controlled (decided).**
 Needs net-new ingestion (`preprocessing/download_kaggle_dataset.py`, following the existing
