@@ -113,11 +113,16 @@ def evaluate_video_level(model, use_flow=False, rgb_only=False):
     # =========================================================================
     final_scores = []
     final_labels = []
-    
+    final_videos = []
+
     for vid, scores in video_scores.items():
         # Mean pooling: average all frame probabilities
         final_scores.append(float(np.mean(scores)))
         final_labels.append(video_labels[vid])
+        # Video id is kept so per-video scores can be persisted; without it the
+        # scores can't be compared across runs (e.g. "are the same videos
+        # misclassified under different seeds?").
+        final_videos.append(vid)
 
     # =========================================================================
     # Compute Metrics
@@ -134,20 +139,21 @@ def evaluate_video_level(model, use_flow=False, rgb_only=False):
     # Confusion matrix: [[TN, FP], [FN, TP]]
     cm = confusion_matrix(final_labels, preds_bin)
 
-    return auc, acc, cm, final_scores, final_labels
+    return auc, acc, cm, final_scores, final_labels, final_videos
 
 
 # =============================================================================
 # Results Saving
 # =============================================================================
-def save_results(out_dir, auc, acc, cm, scores, labels):
+def save_results(out_dir, auc, acc, cm, scores, labels, videos=None):
     """
     Save evaluation results to files.
-    
+
     Outputs:
         - metrics.json: AUC, accuracy, confusion matrix
+        - per_video.json: video-level score and label for every test video
         - score_hist.png: Histogram of video scores by class
-    
+
     Args:
         out_dir: Output directory path
         auc: Area under ROC curve
@@ -155,6 +161,7 @@ def save_results(out_dir, auc, acc, cm, scores, labels):
         cm: Confusion matrix (numpy array)
         scores: List of video-level scores
         labels: List of ground truth labels
+        videos: List of video ids, parallel to scores/labels
     """
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -165,6 +172,17 @@ def save_results(out_dir, auc, acc, cm, scores, labels):
             "accuracy": acc,
             "confusion_matrix": cm.tolist()
         }, f, indent=2)
+
+    # Save the per-video scores alongside the summary metrics. The summary
+    # alone can't support paired comparisons between runs, choosing a
+    # threshold on something other than 0.5, or asking which specific videos a
+    # run got wrong — all of which need the raw scores.
+    if videos is not None:
+        with open(out_dir / "per_video.json", "w") as f:
+            json.dump(
+                [{"video": v, "score": s, "label": int(l)}
+                 for v, s, l in zip(videos, scores, labels)],
+                f, indent=2)
 
     # Create histogram of score distributions
     plt.figure(figsize=(8, 5))
@@ -241,7 +259,7 @@ Examples:
     print(f"Device: {DEVICE}\n")
     
     # Run evaluation
-    auc, acc, cm, scores, labels = evaluate_video_level(
+    auc, acc, cm, scores, labels, videos = evaluate_video_level(
         model, use_flow=args.use_flow, rgb_only=args.rgb_only
     )
 
@@ -256,7 +274,7 @@ Examples:
 
     # Save results
     out_dir = Path("results/video_eval") / args.model.replace(".pt", "")
-    save_results(out_dir, auc, acc, cm, scores, labels)
+    save_results(out_dir, auc, acc, cm, scores, labels, videos)
 
     print(f"\nSaved evaluation results to {out_dir}\n")
 

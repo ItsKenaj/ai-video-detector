@@ -84,6 +84,21 @@ two concrete candidates to try next, after phase 3 ships:
   deferred in PIPELINE.md ("Explicitly deferred" section) — worth revisiting if
   fps-normalized raw flow still underperforms after more testing.
 
+### Temporal-architecture deep dive → `docs/TEMPORAL_ARCHITECTURE_SURVEY.md`
+
+Reviewed 2026-08-02 ahead of Step C. Rather than duplicate it here, that file goes deep on
+one question: what temporal architecture other groups use, and whether it buys
+cross-generator generalization. Headline for anyone deciding whether to open it — the
+central result is **negative and directly relevant**: DeCoF's probe experiments find
+spatial-artifact detectors score ~86% on trained generators and **~50% (chance) on unseen
+ones**, and standard spatiotemporal networks (I3D, SlowFast) do not escape this — I3D on
+frame-scrambled video scores 51.17% vs 86.67% from spatial artifacts alone, i.e. they
+"degrade the AI-generated video detection into a 2D problem." Every method reviewed that
+*does* generalize uses a **frozen** pretrained encoder (CLIP/XCLIP) or no training at all,
+never a from-scratch feature extractor. Newly cited there: DeCoF
+([arXiv:2402.02085](https://arxiv.org/abs/2402.02085)) and STALL
+([arXiv:2603.15026](https://arxiv.org/abs/2603.15026)).
+
 ### Benchmarks/surveys referenced but not deeply used
 
 - **GenVideo / DeMamba** — [arXiv:2405.19707](https://arxiv.org/html/2405.19707v2),

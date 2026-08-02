@@ -39,6 +39,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 from tqdm import tqdm
 from sklearn.metrics import roc_auc_score, accuracy_score
@@ -351,9 +352,15 @@ def main():
     parser.add_argument("--use-flow", action="store_true", help="Include optical flow (7 channels)")
     parser.add_argument("--arch", type=str, default="resnet18", choices=ARCHITECTURES,
                         help="Backbone architecture (default: resnet18)")
+    parser.add_argument("--seed", type=int, default=42,
+                        help="Base random seed. Each fold derives its own seed from "
+                             "this plus the held-out generator's position, so a resumed "
+                             "run reproduces the same folds as an uninterrupted one "
+                             "(default: 42)")
     args = parser.parse_args()
     use_flow = args.use_flow
     arch = args.arch
+    seed = args.seed
 
     print("\n" + "=" * 70)
     print("CROSS-GENERATOR GENERALIZATION EXPERIMENT")
@@ -361,9 +368,11 @@ def main():
     print(f"Mode: {'With Flow (7ch)' if use_flow else 'No Flow (5ch)'} | Arch: {arch}")
     print("=" * 70)
 
-    # Set random seeds for reproducibility
-    random.seed(42)
-    torch.manual_seed(42)
+    # Set random seeds for reproducibility. Each fold re-seeds from a derived
+    # per-fold seed inside the loop below, so that resuming a partially
+    # completed run yields the same folds as an uninterrupted one.
+    random.seed(seed)
+    torch.manual_seed(seed)
     
     # Load data
     manifest = load_manifest()
@@ -378,12 +387,41 @@ def main():
     
     results = []
     
+    # Each fold is written to its own file as soon as it finishes, so an
+    # interrupted run resumes instead of losing everything: long jobs on this
+    # machine get killed externally (HANDOFF.md) and a 16-fold run is hours.
+    fold_suffix = "_flow" if use_flow else ""
+    fold_dir = Path("results/cross_generator/folds")
+    fold_dir.mkdir(parents=True, exist_ok=True)
+
+    def fold_path(gen):
+        return fold_dir / f"{arch}{fold_suffix}_seed{seed}_{gen}.json"
+
+    for gen in generators:
+        if fold_path(gen).exists():
+            results.append(json.loads(fold_path(gen).read_text()))
+            print(f"  [resume] {gen}: already complete, skipping")
+    done = {r["generator"] for r in results}
+
+    # Fold seeds are derived from a stable sorted position rather than the
+    # generator's hash: Python salts str hashes per process, which would make
+    # the fold seed differ between runs.
+    fold_order = sorted(generators)
+
     # Main experiment loop: iterate through each generator as held-out
     for held_out_gen in generators:
+        if held_out_gen in done:
+            continue
         print(f"\n{'='*70}")
         print(f"HELD OUT: {held_out_gen}")
         print(f"{'='*70}")
-        
+
+        # Re-seed per fold so this fold's real_test sample and weight init do
+        # not depend on how many folds ran earlier in this process.
+        fold_seed = seed + 1000 * (fold_order.index(held_out_gen) + 1)
+        random.seed(fold_seed)
+        torch.manual_seed(fold_seed)
+
         # Build training set: all real + all synthetic EXCEPT held_out_gen
         train_videos = videos_by_gen["real"].copy()
         for gen in generators:
@@ -426,6 +464,10 @@ def main():
                 "accuracy": acc,
                 "n_test_videos": n_videos
             })
+
+        # Persist this fold before starting the next one, so an external kill
+        # costs at most the fold in flight.
+        fold_path(held_out_gen).write_text(json.dumps(results[-1], indent=2))
     
     # ==========================================================================
     # Print Summary Results
