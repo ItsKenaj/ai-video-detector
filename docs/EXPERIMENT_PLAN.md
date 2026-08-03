@@ -130,6 +130,29 @@ Two corrections this forces on the rest of the plan:
 
 Still in-distribution. Nothing here speaks to unseen-generator performance; that is D1.
 
+## Step F — proposed: per-generator training-composition experiment (NOT STARTED)
+
+User's proposal (2026-08-03): "a comprehensive experiment testing which combination of training
+data leads to the best performance on each generator."
+
+**Assessment: right question, but exhaustive search is the wrong shape and is unnecessary.**
+There are 2^16 training subsets; even sampling them is expensive, and D0 already showed the
+dominant structure is *pairwise lineage proximity* rather than a combinatorial interaction.
+
+**The efficient form is a 16x16 transfer matrix:** train on generator A alone, evaluate on every
+generator B. That directly answers "which training data helps which target" and gives the building
+blocks from which any subset's expected performance can be estimated, without enumerating subsets.
+
+**With frozen features this is nearly free.** `results/frozen_probe/features_*.npz` are already
+cached, so each cell is a logistic-regression fit measured in seconds — the whole 16x16 matrix runs
+in minutes on CPU, versus ~16 training runs (many hours) the old way. This is a concrete payoff
+from the frozen-encoder result beyond raw accuracy.
+
+Caveat to state when reporting it: pairwise transfer does not capture non-additive interactions
+(A+B jointly beating what A and B predict separately). It is the correct first-order structure —
+and D0's evidence is that the dominant effect *is* pairwise — but a handful of the best predicted
+subsets should be verified directly before any of it is acted on.
+
 ## Step C — temporal architecture (CNN+LSTM)
 
 Bigger lift: needs a new dataset path yielding frame *sequences* rather than the independent-frame
