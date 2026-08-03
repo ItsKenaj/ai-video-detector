@@ -1,0 +1,1857 @@
+[
+  {
+    "video": "data/features/frames/synthetic/vidprom/ModelScope/012",
+    "score": 0.9943333864212036,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/StableDiffusion/45/e",
+    "score": 0.9997932314872742,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Veo/39/a",
+    "score": 0.989281177520752,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Veo/24/a",
+    "score": 0.9925042986869812,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0935",
+    "score": 0.0024565805215388536,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/StableDiffusion/70/d",
+    "score": 0.9977872967720032,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/71/a",
+    "score": 0.10398612916469574,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/Latte/054",
+    "score": 0.9022477865219116,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/VideoPoet/59/c",
+    "score": 0.9995779395103455,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1085",
+    "score": 0.08243097364902496,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0477",
+    "score": 0.24066898226737976,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/5/a",
+    "score": 0.00019197895016986877,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0715",
+    "score": 0.012562044896185398,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SVD/032",
+    "score": 0.7504622340202332,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SEINE/004",
+    "score": 0.00685846246778965,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/VideoPoet/25/b",
+    "score": 0.987453043460846,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0998",
+    "score": 0.0004911049618385732,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0331",
+    "score": 1.1976121641055215e-05,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/ZeroScope/001",
+    "score": 3.7516585393859714e-08,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0513",
+    "score": 0.140498548746109,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/RunwayML/39/a",
+    "score": 0.9845204949378967,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Text2VideoZero/012",
+    "score": 0.9981169700622559,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/ModelScope/063",
+    "score": 0.9984912872314453,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0792",
+    "score": 0.016165925189852715,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Veo/64/a",
+    "score": 0.9998162388801575,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/ModelScope/016",
+    "score": 0.9970189332962036,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/VideoCrafter2/058",
+    "score": 0.9988212585449219,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/DynamicCrafter/047",
+    "score": 0.4882156550884247,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/CogVideoX5B/101/a",
+    "score": 0.5262455344200134,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Veo/46/a",
+    "score": 0.9926815032958984,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/VideoPoet/23/d",
+    "score": 0.9981992244720459,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Text2VideoZero/060",
+    "score": 0.9994986057281494,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/ZeroScope/007",
+    "score": 0.9996744394302368,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0907",
+    "score": 0.016583409160375595,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/Latte/056",
+    "score": 0.30448001623153687,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0781",
+    "score": 0.20194105803966522,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/DynamicCrafter/029",
+    "score": 0.9997878074645996,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0025",
+    "score": 0.004183814860880375,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1012",
+    "score": 0.004301333334296942,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0276",
+    "score": 0.03282586485147476,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0560",
+    "score": 0.7532119750976562,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0003",
+    "score": 0.20869682729244232,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0723",
+    "score": 9.289861918659881e-05,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/BDAnimateDiffLightning/75/c",
+    "score": 0.9954679012298584,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0306",
+    "score": 0.005030212923884392,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0072",
+    "score": 0.6396593451499939,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0511",
+    "score": 4.106104370293906e-06,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/VideoCrafter2/019",
+    "score": 0.9990828037261963,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/38/a",
+    "score": 0.08522927016019821,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Pika/031",
+    "score": 0.99892258644104,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0450",
+    "score": 0.32739460468292236,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0490",
+    "score": 0.004233149811625481,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/23/a",
+    "score": 0.0005329953273758292,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Text2VideoZero/030",
+    "score": 0.988174319267273,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Text2VideoZero/068",
+    "score": 0.9954979419708252,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/ZeroScope/066",
+    "score": 0.9926419854164124,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/25/a",
+    "score": 0.37633416056632996,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0432",
+    "score": 0.003914393950253725,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0745",
+    "score": 0.7095857858657837,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SVD/062",
+    "score": 0.9992969036102295,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/47/a",
+    "score": 0.00021226976241450757,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/RunwayML/79/c",
+    "score": 0.9803343415260315,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0080",
+    "score": 0.006661497056484222,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/Latte/050",
+    "score": 0.5344043970108032,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0267",
+    "score": 1.943909865076421e-06,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Veo/69/a",
+    "score": 0.9995652437210083,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Pika/061",
+    "score": 0.9998922944068909,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/Latte/014",
+    "score": 0.9819018244743347,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Pika/053",
+    "score": 0.9415526390075684,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0084",
+    "score": 0.004988248459994793,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0597",
+    "score": 2.490913357178215e-05,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SEINE/041",
+    "score": 0.9388662576675415,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1028",
+    "score": 0.019448401406407356,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0800",
+    "score": 0.001141678192652762,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/ModelScope/040",
+    "score": 0.9984018802642822,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Pika/054",
+    "score": 0.9878052473068237,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/StableDiffusion/70/e",
+    "score": 0.9638779759407043,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/CogVideoX5B/44/c",
+    "score": 0.043820928782224655,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0636",
+    "score": 0.0016098705818876624,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/BDAnimateDiffLightning/68/b",
+    "score": 0.9988082647323608,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SVD/037",
+    "score": 0.9995887279510498,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/ZeroScope/064",
+    "score": 0.9905879497528076,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1098",
+    "score": 0.592268168926239,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/RunwayML/39/e",
+    "score": 0.9443353414535522,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/ZeroScope/059",
+    "score": 0.1785682886838913,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/DynamicCrafter/070",
+    "score": 0.24699556827545166,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0531",
+    "score": 0.00013667189341504127,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0398",
+    "score": 6.419632541110332e-07,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/Latte/027",
+    "score": 0.9947535991668701,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/StableDiffusion/24/b",
+    "score": 0.9995934963226318,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/78/a",
+    "score": 0.21645261347293854,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/VideoCrafter2/008",
+    "score": 0.9994981288909912,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0141",
+    "score": 0.02835555374622345,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/ModelScope/039",
+    "score": 0.8102519512176514,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0221",
+    "score": 0.0014316774904727936,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0958",
+    "score": 1.112897014127201e-11,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1078",
+    "score": 0.01744145154953003,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/DynamicCrafter/055",
+    "score": 0.9997020959854126,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SEINE/032",
+    "score": 0.956018328666687,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0522",
+    "score": 0.00010514375753700733,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Pika/057",
+    "score": 0.9921911358833313,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/Latte/006",
+    "score": 0.9977662563323975,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/OpenSora/057",
+    "score": 0.006871927995234728,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0895",
+    "score": 0.08746347576379776,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0009",
+    "score": 3.979819666710682e-06,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SEINE/026",
+    "score": 0.7389633655548096,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/ModelScope/006",
+    "score": 0.06119614839553833,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0740",
+    "score": 0.00011841656669275835,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/59/a",
+    "score": 0.4771217107772827,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0207",
+    "score": 0.027010593563318253,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0699",
+    "score": 0.010341971181333065,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0505",
+    "score": 0.0030734657775610685,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0830",
+    "score": 0.005150157492607832,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/CogVideoX5B/65/a",
+    "score": 0.758452296257019,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/StableDiffusion/29/e",
+    "score": 0.9998648762702942,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/CogVideoX5B/64/d",
+    "score": 0.97089684009552,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0376",
+    "score": 0.04722899571061134,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0278",
+    "score": 0.21461288630962372,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0640",
+    "score": 0.011358274146914482,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0469",
+    "score": 0.11707567423582077,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/Latte/004",
+    "score": 0.9980920553207397,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0022",
+    "score": 0.04416928067803383,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/VideoPoet/52/d",
+    "score": 0.9988720417022705,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/RunwayML/16/d",
+    "score": 0.5758798122406006,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0625",
+    "score": 0.1893957406282425,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0495",
+    "score": 0.009493964724242687,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1094",
+    "score": 9.668172928911645e-09,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/VideoCrafter2/052",
+    "score": 0.9972782135009766,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0295",
+    "score": 0.09172064810991287,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0805",
+    "score": 0.12312155961990356,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/CogVideoX5B/93/d",
+    "score": 0.994746208190918,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0146",
+    "score": 0.0003376769309397787,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SVD/055",
+    "score": 0.9806268811225891,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0682",
+    "score": 0.0011868377914652228,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/OpenSora/052",
+    "score": 0.8830662965774536,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0949",
+    "score": 0.024843595921993256,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Pika/002",
+    "score": 0.9998293519020081,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/BDAnimateDiffLightning/15/e",
+    "score": 0.968860924243927,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/ZeroScope/040",
+    "score": 0.999718964099884,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Text2VideoZero/065",
+    "score": 0.9986988306045532,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/21/a",
+    "score": 0.10516749322414398,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0473",
+    "score": 0.34284454584121704,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1105",
+    "score": 0.05614384636282921,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0666",
+    "score": 0.0003552892303559929,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0568",
+    "score": 0.061213020235300064,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0234",
+    "score": 0.6587609648704529,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0538",
+    "score": 0.06866823136806488,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Text2VideoZero/054",
+    "score": 0.9619411826133728,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0736",
+    "score": 0.019509242847561836,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0155",
+    "score": 0.006617938634008169,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0704",
+    "score": 0.9736995697021484,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/RunwayML/36/b",
+    "score": 0.9998749494552612,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Text2VideoZero/013",
+    "score": 0.9879816174507141,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0191",
+    "score": 0.05274093151092529,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SVD/024",
+    "score": 0.9974536299705505,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0318",
+    "score": 0.601610004901886,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0843",
+    "score": 0.0024957347195595503,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/ModelScope/051",
+    "score": 0.9991288781166077,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/BDAnimateDiffLightning/14/e",
+    "score": 0.9989293813705444,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/Latte/049",
+    "score": 0.9991950988769531,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0419",
+    "score": 3.2576105013504275e-07,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0099",
+    "score": 0.380499005317688,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1122",
+    "score": 0.1508243829011917,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/77/a",
+    "score": 0.23139894008636475,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/RunwayML/32/e",
+    "score": 0.9828605651855469,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/VideoPoet/21/d",
+    "score": 0.9955511093139648,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Text2VideoZero/034",
+    "score": 0.9749580025672913,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1044",
+    "score": 1.0852141713257879e-05,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0121",
+    "score": 0.0009930097730830312,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0379",
+    "score": 0.0006850441568531096,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0182",
+    "score": 0.05849132314324379,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0690",
+    "score": 4.9891509661392774e-06,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Veo/58/a",
+    "score": 0.018898893147706985,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0332",
+    "score": 0.08169491589069366,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0449",
+    "score": 0.0470019206404686,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Veo/78/a",
+    "score": 0.9707088470458984,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0779",
+    "score": 5.5658083510934375e-06,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/OpenSora/055",
+    "score": 0.9945710301399231,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/BDAnimateDiffLightning/48/c",
+    "score": 0.9963639974594116,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0711",
+    "score": 0.17751847207546234,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/DynamicCrafter/048",
+    "score": 0.9924148321151733,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SEINE/009",
+    "score": 0.9663269519805908,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/StableDiffusion/72/c",
+    "score": 0.9928881525993347,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/RunwayML/54/d",
+    "score": 0.985387921333313,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SVD/058",
+    "score": 0.9651214480400085,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Text2VideoZero/004",
+    "score": 0.9994785189628601,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0212",
+    "score": 0.006750932428985834,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Pika/037",
+    "score": 0.9993026256561279,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0066",
+    "score": 2.995917043335794e-07,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/BDAnimateDiffLightning/30/e",
+    "score": 0.9977460503578186,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/30/a",
+    "score": 0.0004973788163624704,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/37/a",
+    "score": 0.873196542263031,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/VideoCrafter2/045",
+    "score": 0.9991565346717834,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/Latte/065",
+    "score": 0.4188285171985626,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/RunwayML/52/d",
+    "score": 0.9792088270187378,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Veo/33/a",
+    "score": 0.9949600100517273,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0638",
+    "score": 3.5312177715240978e-06,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SVD/053",
+    "score": 0.9950429797172546,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Pika/030",
+    "score": 0.999617338180542,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/DynamicCrafter/015",
+    "score": 0.9997844696044922,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SEINE/030",
+    "score": 0.009037092328071594,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0443",
+    "score": 8.048348121292292e-08,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/StableDiffusion/32/a",
+    "score": 0.9989547729492188,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Veo/4/a",
+    "score": 0.001491421484388411,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SEINE/042",
+    "score": 0.9995264410972595,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/OpenSora/062",
+    "score": 0.9920583367347717,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/46/a",
+    "score": 0.0004996451898477972,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Pika/049",
+    "score": 0.7131708264350891,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0759",
+    "score": 0.1602749228477478,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/CogVideoX5B/69/e",
+    "score": 0.9995870590209961,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/ZeroScope/048",
+    "score": 0.9998193383216858,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/ZeroScope/012",
+    "score": 0.9992614984512329,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1114",
+    "score": 0.00021777456277050078,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/RunwayML/64/a",
+    "score": 0.987592339515686,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/CogVideoX5B/23/c",
+    "score": 0.8350009918212891,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0303",
+    "score": 0.0004664036969188601,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/BDAnimateDiffLightning/16/e",
+    "score": 0.9669218063354492,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Veo/99/a",
+    "score": 0.9731528162956238,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0766",
+    "score": 2.072238913797264e-07,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0475",
+    "score": 0.005672909785062075,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0501",
+    "score": 0.015147814527153969,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Text2VideoZero/038",
+    "score": 0.9993579983711243,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0846",
+    "score": 0.03948353976011276,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/BDAnimateDiffLightning/84/d",
+    "score": 0.9732246398925781,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0497",
+    "score": 0.02800619974732399,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0165",
+    "score": 0.2506729066371918,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/OpenSora/073",
+    "score": 0.99974524974823,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0897",
+    "score": 3.688228161990992e-06,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0870",
+    "score": 0.02525789849460125,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0127",
+    "score": 0.0009410145576111972,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0677",
+    "score": 0.0007647770689800382,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/VideoPoet/15/a",
+    "score": 0.9900542497634888,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0356",
+    "score": 0.0005425689159892499,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0791",
+    "score": 6.5074496902184364e-09,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/CogVideoX5B/51/c",
+    "score": 0.6448384523391724,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0371",
+    "score": 0.08769028633832932,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0154",
+    "score": 8.43200905364938e-06,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/ModelScope/021",
+    "score": 0.06119614839553833,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/VideoCrafter2/057",
+    "score": 0.999565601348877,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0098",
+    "score": 0.10863056778907776,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/StableDiffusion/82/d",
+    "score": 0.9994983077049255,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/ModelScope/034",
+    "score": 0.6077307462692261,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1120",
+    "score": 3.926333036474716e-09,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SEINE/007",
+    "score": 0.9997777342796326,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0392",
+    "score": 0.3486900329589844,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/StableDiffusion/102/e",
+    "score": 0.000570382981095463,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Text2VideoZero/072",
+    "score": 0.21399720013141632,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/BDAnimateDiffLightning/5/d",
+    "score": 0.9382073879241943,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0502",
+    "score": 0.0018573725828900933,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0945",
+    "score": 0.00012312088801991194,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/OpenSora/027",
+    "score": 0.9996566772460938,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0509",
+    "score": 1.0488892257853877e-05,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0877",
+    "score": 0.0781983807682991,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/DynamicCrafter/006",
+    "score": 0.9993408918380737,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0196",
+    "score": 0.0017641389276832342,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0785",
+    "score": 0.0006268185097724199,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0186",
+    "score": 0.050556715577840805,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/VideoPoet/1/a",
+    "score": 0.9958922266960144,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0274",
+    "score": 9.30568489820871e-07,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SEINE/072",
+    "score": 0.9968373775482178,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/49/a",
+    "score": 0.9843335151672363,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0471",
+    "score": 0.022420234978199005,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0664",
+    "score": 0.0023210695944726467,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0434",
+    "score": 0.06282161921262741,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/RunwayML/12/d",
+    "score": 0.9987984895706177,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0225",
+    "score": 0.00024217872123699635,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/VideoPoet/67/a",
+    "score": 0.9996423721313477,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0896",
+    "score": 9.852030871115858e-07,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0612",
+    "score": 0.10886573791503906,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/CogVideoX5B/76/e",
+    "score": 0.03252227231860161,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/StableDiffusion/32/c",
+    "score": 0.9995759129524231,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0598",
+    "score": 0.0025960656348615885,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SVD/021",
+    "score": 0.9992757439613342,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/CogVideoX5B/18/c",
+    "score": 0.011487303301692009,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/OpenSora/037",
+    "score": 0.7881491780281067,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SEINE/069",
+    "score": 0.6513123512268066,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/ZeroScope/019",
+    "score": 0.9986264705657959,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/Latte/013",
+    "score": 0.9987245798110962,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/Latte/022",
+    "score": 0.9967576265335083,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1089",
+    "score": 0.001960459630936384,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Veo/14/a",
+    "score": 0.9726513624191284,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/OpenSora/070",
+    "score": 0.9998879432678223,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0123",
+    "score": 0.0015383762074634433,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0299",
+    "score": 0.001151937642134726,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0134",
+    "score": 0.2124747782945633,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0252",
+    "score": 0.0038328750524669886,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/ModelScope/060",
+    "score": 0.9561153650283813,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0249",
+    "score": 0.005985519848763943,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/ZeroScope/018",
+    "score": 0.9952423572540283,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1057",
+    "score": 1.6333315500105527e-07,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0316",
+    "score": 0.002612707670778036,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0756",
+    "score": 0.07796228677034378,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/OpenSora/024",
+    "score": 0.9993503093719482,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0708",
+    "score": 0.0004221235867589712,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/VideoCrafter2/073",
+    "score": 0.9969792366027832,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/19/a",
+    "score": 7.21014941973408e-07,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/76/a",
+    "score": 0.005910319741815329,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/ModelScope/044",
+    "score": 0.999087393283844,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SVD/015",
+    "score": 0.9993233680725098,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/DynamicCrafter/036",
+    "score": 0.9876159429550171,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/VideoPoet/55/d",
+    "score": 0.9994122385978699,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0854",
+    "score": 4.2906921748908644e-07,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0901",
+    "score": 0.00024528667563572526,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0429",
+    "score": 0.7308678030967712,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Text2VideoZero/046",
+    "score": 0.9982463121414185,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/DynamicCrafter/028",
+    "score": 0.999710202217102,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0948",
+    "score": 0.0012161692138761282,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/RunwayML/12/c",
+    "score": 0.988466203212738,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/CogVideoX5B/80/c",
+    "score": 0.5467873811721802,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1006",
+    "score": 0.0010753337992355227,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Pika/000",
+    "score": 0.9996705055236816,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0194",
+    "score": 0.4080280363559723,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/VideoCrafter2/056",
+    "score": 0.9986188411712646,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/1/a",
+    "score": 0.0002210300153819844,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SVD/066",
+    "score": 0.8960317969322205,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/VideoPoet/78/b",
+    "score": 0.9957767128944397,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0180",
+    "score": 0.0005520724225789309,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/OpenSora/058",
+    "score": 0.36183372139930725,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1067",
+    "score": 2.9265049306559376e-05,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/ModelScope/049",
+    "score": 0.30935677886009216,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/ZeroScope/074",
+    "score": 0.9995343089103699,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/StableDiffusion/3/c",
+    "score": 0.9996722340583801,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/58/a",
+    "score": 2.1471601030498277e-06,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/BDAnimateDiffLightning/21/d",
+    "score": 0.9982768297195435,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0174",
+    "score": 0.19010649621486664,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/Latte/043",
+    "score": 0.9991389513015747,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0236",
+    "score": 0.24070867896080017,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0855",
+    "score": 5.458717922124379e-10,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/BDAnimateDiffLightning/51/e",
+    "score": 0.984717607498169,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/VideoPoet/20/a",
+    "score": 0.524857223033905,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0040",
+    "score": 0.0010217493399977684,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0498",
+    "score": 0.008181297220289707,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0452",
+    "score": 0.0006841099238954484,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SEINE/053",
+    "score": 0.9998282194137573,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/ZeroScope/043",
+    "score": 0.999610424041748,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/56/a",
+    "score": 0.2433958649635315,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/OpenSora/047",
+    "score": 0.39102548360824585,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0802",
+    "score": 0.0005317446193657815,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Pexels/64/a",
+    "score": 0.0001331298117293045,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0364",
+    "score": 0.0001401165936840698,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SEINE/038",
+    "score": 0.9993407130241394,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/VideoCrafter2/010",
+    "score": 0.9855624437332153,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0230",
+    "score": 0.05942366272211075,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0179",
+    "score": 0.006084353197365999,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Pika/060",
+    "score": 0.7229053378105164,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/BDAnimateDiffLightning/36/b",
+    "score": 0.9757082462310791,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/VideoCrafter2/012",
+    "score": 0.9994698166847229,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/OpenSora/045",
+    "score": 0.03092116490006447,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/Veo/38/a",
+    "score": 0.9760659337043762,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/RunwayML/25/a",
+    "score": 0.9944921135902405,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0966",
+    "score": 6.858202686998993e-05,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0208",
+    "score": 0.03914039209485054,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0350",
+    "score": 0.025855790823698044,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SVD/022",
+    "score": 0.9991579055786133,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/SVD/042",
+    "score": 0.9985558986663818,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_1124",
+    "score": 0.03851015493273735,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/CogVideoX5B/24/d",
+    "score": 0.3762759864330292,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/DynamicCrafter/035",
+    "score": 0.9986491203308105,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/DynamicCrafter/056",
+    "score": 0.9312770962715149,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0880",
+    "score": 0.007585905026644468,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0938",
+    "score": 2.9865313990740106e-05,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/Pika/014",
+    "score": 0.9991263151168823,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/VideoCrafter2/005",
+    "score": 0.9986869096755981,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0291",
+    "score": 0.04435441270470619,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0798",
+    "score": 0.0006209565908648074,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/VideoPoet/31/b",
+    "score": 0.8938805460929871,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0658",
+    "score": 6.485419726232067e-05,
+    "label": 0
+  },
+  {
+    "video": "data/features/frames/synthetic/vidprom/VideoCrafter2/059",
+    "score": 0.9968624114990234,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/genvideo/DynamicCrafter/025",
+    "score": 0.9993778467178345,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/synthetic/deepaction_v1/StableDiffusion/33/a",
+    "score": 0.9986510872840881,
+    "label": 1
+  },
+  {
+    "video": "data/features/frames/real/kinetics_full/sample_0719",
+    "score": 0.13083530962467194,
+    "label": 0
+  }
+]

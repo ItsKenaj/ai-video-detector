@@ -4,6 +4,12 @@ data/**
 !data/.gitkeep
 results/**
 !results/.gitkeep
+# Track the small result JSONs: they are the record of experiments that cost many GPU-hours
+# (D1's 16 folds, D0's 13 runs, the probes) and are ~700KB total. Checkpoints, feature caches
+# and plots stay ignored -- those are large and regenerable from the JSONs plus the code.
+!results/**/
+!results/**/*.json
+results/frozen_probe/*.npz
 artifacts/**
 !artifacts/.gitkeep
 
@@ -17,3 +23,6 @@ __pycache__/
 *.npy
 *.jpg
 *.mp4
+
+# macOS noise
+.DS_Store

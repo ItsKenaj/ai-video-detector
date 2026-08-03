@@ -315,6 +315,127 @@ D0." **It does not.** D0 needs a *new* script (`generator_coverage_experiment.py
 of the coverage curve (train-on-1), not as a dependency. The bug is still worth fixing, but
 it gates nothing currently planned.
 
+## Ingredient probe 1 — frozen encoders: the biggest result of phase 4 (2026-08-02)
+
+`training/frozen_encoder_probe.py` (new). Frozen encoder → per-frame features → **logistic
+regression** head → video-level mean-pooled score. Same 16 leave-one-generator-out folds as D1,
+same per-fold seed derivation, so the real test subsets match D1's exactly and the numbers are
+directly comparable. No seed variance: lbfgs LR is deterministic.
+
+| arm | encoder | trained? | channels | **mean AUC** | std |
+|---|---|---|---|---|---|
+| D1 baseline | efficientnet_b0 | **trained e2e** | 5 (RGB+FFT+Res) | 0.8615 | 0.1476 |
+| control | efficientnet_b0 | frozen (ImageNet) | 3 (RGB) | **0.8497** | 0.1171 |
+| control | ViT-B/16 | frozen (ImageNet) | 3 (RGB) | **0.8740** | 0.1146 |
+| candidate | ViT-B/16 SWAG | frozen | 3 (RGB) | **0.9392** | **0.0797** |
+
+### Attribution: it is the pretraining data, not the freezing
+
+Each control changes one variable, so the +7.8 decomposes cleanly:
+
+| step | change | Δ mean AUC |
+|---|---|---|
+| trained effnet -> frozen effnet | freezing alone | **-1.2** |
+| frozen effnet -> frozen ViT (both ImageNet) | architecture | **+2.4** |
+| frozen ViT ImageNet -> frozen ViT SWAG | pretraining scale/diversity | **+6.5** |
+
+**~83% of the gain comes from SWAG's ~3.6B-image weakly-supervised pretraining**, not from the
+ViT architecture and not at all from declining to fine-tune. Practical consequences:
+- Genuine CLIP (400M-2B image-text pairs) is likely to match or beat SWAG, and is worth testing —
+  but it needs `open_clip` or `transformers` installed, which this env does not have. SWAG is the
+  strongest dependency-free option and already delivers most of the benefit.
+- Scaling *our* training data (more generators) is a different axis from scaling the *encoder's*
+  pretraining, and D0 showed the former has sharply limited returns. This suggests borrowed
+  representation quality is the cheaper lever.
+- Latte remains hardest even here: 0.5143 (frozen effnet) -> 0.5174 (ViT-IN1k) -> 0.6626
+  (ViT-SWAG). Better representations help it but do not solve it.
+
+**A logistic regression on frozen ViT-SWAG features beats our entire trained pipeline by 7.8 AUC
+points cross-generator**, and cuts per-generator variance nearly in half.
+
+**Where the gains land — exactly on the folds that were failing:**
+
+| generator | D1 | frozen ViT-SWAG | Δ |
+|---|---|---|---|
+| Veo | 0.5714 | 0.8951 | **+32.4** |
+| OpenSora | 0.6693 | 0.9647 | **+29.5** |
+| Pika | 0.7480 | 0.9872 | **+23.9** |
+| Latte | 0.5261 | 0.6626 | +13.7 |
+| RunwayML | 0.8788 | 0.9894 | +11.1 |
+| CogVideoX5B | 0.8278 | 0.9297 | +10.2 |
+| BDAnimateDiffLightning | 0.9734 | 0.9399 | -3.4 |
+| Text2VideoZero | 0.9630 | 0.9352 | -2.8 |
+| ZeroScope | 0.8947 | 0.8727 | -2.2 |
+
+Every catastrophic fold improved sharply; the three small regressions are all on folds already
+>=0.87. **Restricted to the long-clip generators that resemble real uploads** (Veo, OpenSora,
+Pika, RunwayML, VideoPoet), the mean goes **0.7601 -> 0.9641**.
+
+### The control overturns the mechanism the literature credits
+
+`docs/TEMPORAL_ARCHITECTURE_SURVEY.md` §5 concluded "freeze the encoder," citing He et al.'s
+argument that training on fake frames overfits to generator-specific patterns. **Our data does not
+support that mechanism.** Holding architecture constant (efficientnet_b0 frozen vs trained),
+freezing is 1.2 points *worse*, not better. The win comes from the encoder's representation
+itself — ViT architecture and/or SWAG's ~3.6B-image weakly-supervised pretraining — not from
+declining to fine-tune. A third arm (`vit_b_16_in1k`, frozen ViT on plain ImageNet) is running to
+split architecture from pretraining scale.
+
+## Ingredient probe 2 — RGB-only cross-generator: the FFT/residual channels do nothing
+
+`cross_generator_experiment.py --rgb-only` (flag added; the RGB path deliberately keeps the
+*identical* frame sample set as the 5-channel run, so only channels differ). All 16 folds.
+
+| held-out | 5-channel (D1) | RGB-only | frozen ViT-SWAG |
+|---|---|---|---|
+| Latte | 0.5261 | 0.4830 | **0.6626** |
+| Veo | 0.5714 | 0.8198 | **0.8951** |
+| OpenSora | 0.6693 | 0.6953 | **0.9647** |
+| Pika | 0.7480 | 0.7236 | **0.9872** |
+| CogVideoX5B | 0.8278 | 0.7455 | **0.9297** |
+| RunwayML | 0.8788 | 0.9052 | **0.9894** |
+| ZeroScope | **0.8947** | 0.8226 | 0.8727 |
+| ModelScope | 0.8999 | 0.9141 | **0.9422** |
+| VideoPoet | 0.9330 | 0.9240 | **0.9842** |
+| Text2VideoZero | **0.9630** | 0.8824 | 0.9352 |
+| SEINE | **0.9669** | 0.9673 | 0.9605 |
+| SVD | 0.9715 | 0.9190 | **0.9932** |
+| BDAnimateDiffLightning | **0.9734** | 0.9630 | 0.9399 |
+| DynamicCrafter | 0.9832 | 0.9384 | **0.9967** |
+| VideoCrafter2 | **0.9873** | 0.9533 | 0.9834 |
+| StableDiffusion | 0.9896 | 0.9801 | **0.9903** |
+| **mean** | 0.8615 | **0.8523** | **0.9392** |
+| **std** | 0.1476 | 0.1293 | **0.0797** |
+
+Paired t-tests over the 16 folds:
+
+| comparison | mean diff | p |
+|---|---|---|
+| RGB-only vs 5-channel | -0.0092 | **0.64** (not significant) |
+| frozen SWAG vs 5-channel | **+0.0777** | **0.017** |
+| frozen SWAG vs RGB-only | **+0.0869** | **0.0015** |
+
+**Conclusion 1: the FFT and residual channels contribute nothing to cross-generator
+generalization** (p=0.64). That is the founding premise of the 5-channel design — that frequency
+and residual artifacts are generator-agnostic — and it does not survive contact with unseen
+generators. They do help in-distribution, which is precisely why the shipped 0.9551 looked good
+and why this needed a cross-generator metric to detect.
+
+**Conclusion 2: the frozen-encoder win is real, not a channel artifact.** Because RGB ~= 5-channel,
+the +7.8 cannot be attributed to dropping channels; it holds against both baselines at p=0.017 and
+p=0.0015. The confound flagged when probe 1 landed is resolved.
+
+**Per-generator nuance worth keeping:** Veo gains +0.248 from dropping the channels alone. So the
+FFT/residual features are not merely inert — on at least one modern, long-clip generator they are
+*actively harmful*, presumably because their artifact signature differs from what those channels
+learned on the training generators. The overall p=0.64 hides this: mean -0.009 but median -0.010
+with Veo as a +0.25 outlier.
+
+**Implication for the plan — the phase-4 gap is primarily a REPRESENTATION problem, not a missing
+temporal branch.** A frozen general-purpose encoder with a *linear head* closes most of it, with
+no temporal modelling, no re-preprocessing, and no architecture bake-off. Step C and the bake-off
+should be re-scoped around this rather than around CNN+LSTM on the current features.
+
 ## Frame-count confound: found, quantified, largely CLEARED — and Step C deferred (2026-08-01)
 
 **The confound is real in the metadata.** `preprocessing/run_preprocessing.py:7` sets

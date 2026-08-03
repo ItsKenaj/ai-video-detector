@@ -84,10 +84,14 @@ class CrossGenDataset(Dataset):
         y: Label (0=real, 1=synthetic)
     """
 
-    def __init__(self, video_list, manifest, use_flow=False):
+    def __init__(self, video_list, manifest, use_flow=False, rgb_only=False):
         self.samples = []
         self.use_flow = use_flow
-        self.norm_mean, self.norm_std = load_normalization_stats()
+        self.rgb_only = rgb_only
+        # Matches dataset_loader.VideoSplitFrameDataset: normalization stats exist to stop
+        # FFT/residual scales from swamping RGB, so rgb_only mode doesn't need them.
+        if not rgb_only:
+            self.norm_mean, self.norm_std = load_normalization_stats()
 
         # Iterate through each video directory and collect valid frame samples
         for video_dir in video_list:
@@ -108,7 +112,10 @@ class CrossGenDataset(Dataset):
                 res_path = res_root / f"frame_{base}_residual.npy"
                 flow_path = flow_root / f"frame_{base}_flow.npy"
                 
-                # Only include samples where all required features exist
+                # Only include samples where all required features exist. In rgb_only mode
+                # the frame alone is enough -- but we still require fft/res so the sample
+                # set is IDENTICAL to the 5-channel run, otherwise an rgb-vs-5ch comparison
+                # would silently differ in which frames it trains on as well as in channels.
                 if fft_path.exists() and res_path.exists():
                     if not self.use_flow or flow_path.exists():
                         self.samples.append((frame_path, fft_path, res_path, flow_path, label))
@@ -136,22 +143,25 @@ class CrossGenDataset(Dataset):
         rgb = np.array(Image.open(frame_path).convert("RGB")).astype(np.float32) / 255.0
         rgb = cv2.resize(rgb, (224, 224), interpolation=cv2.INTER_AREA)
 
-        # Load FFT and residual features (stored as numpy arrays)
-        fft = np.load(fft_path).astype(np.float32)
-        res = np.load(res_path).astype(np.float32)
-
-        # Resize features to match RGB dimensions
-        fft = cv2.resize(fft, (224, 224), interpolation=cv2.INTER_AREA)
-        res = cv2.resize(res, (224, 224), interpolation=cv2.INTER_AREA)
-
-        if self.use_flow and flow_path.exists():
-            flow = np.load(flow_path).astype(np.float32)
-            flow = resize_flow(flow, (224, 224))
-            x = np.concatenate([rgb, fft[..., None], res[..., None], flow], axis=2)
+        if self.rgb_only:
+            x = rgb
         else:
-            x = np.concatenate([rgb, fft[..., None], res[..., None]], axis=2)
+            # Load FFT and residual features (stored as numpy arrays)
+            fft = np.load(fft_path).astype(np.float32)
+            res = np.load(res_path).astype(np.float32)
 
-        x = normalize_stack(x, self.norm_mean, self.norm_std)
+            # Resize features to match RGB dimensions
+            fft = cv2.resize(fft, (224, 224), interpolation=cv2.INTER_AREA)
+            res = cv2.resize(res, (224, 224), interpolation=cv2.INTER_AREA)
+
+            if self.use_flow and flow_path.exists():
+                flow = np.load(flow_path).astype(np.float32)
+                flow = resize_flow(flow, (224, 224))
+                x = np.concatenate([rgb, fft[..., None], res[..., None], flow], axis=2)
+            else:
+                x = np.concatenate([rgb, fft[..., None], res[..., None]], axis=2)
+
+            x = normalize_stack(x, self.norm_mean, self.norm_std)
 
         # Convert to PyTorch format: [H, W, C] -> [C, H, W]
         x = np.transpose(x, (2, 0, 1))
@@ -216,7 +226,8 @@ def get_videos_by_generator(manifest):
     return by_gen
 
 
-def train_model(train_videos, manifest, use_flow=False, epochs=EPOCHS, arch="resnet18"):
+def train_model(train_videos, manifest, use_flow=False, epochs=EPOCHS, arch="resnet18",
+                rgb_only=False):
     """
     Train a model on the given video list.
 
@@ -226,16 +237,19 @@ def train_model(train_videos, manifest, use_flow=False, epochs=EPOCHS, arch="res
         use_flow: Include optical flow (7 channels) instead of 5
         epochs: Number of training epochs
         arch: backbone architecture, one of training.models.ARCHITECTURES
+        rgb_only: 3 channels (RGB only), for the ingredient probe measuring what the
+            FFT/residual channels actually contribute to cross-generator generalization
 
     Returns:
         Trained PyTorch model
     """
     # Create dataset and dataloader
-    train_ds = CrossGenDataset(train_videos, manifest, use_flow=use_flow)
+    train_ds = CrossGenDataset(train_videos, manifest, use_flow=use_flow, rgb_only=rgb_only)
     train_dl = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True, num_workers=2)
 
     # Initialize model, loss function, and optimizer
-    model = build_model(arch=arch, in_channels=7 if use_flow else 5).to(DEVICE)
+    in_channels = 3 if rgb_only else (7 if use_flow else 5)
+    model = build_model(arch=arch, in_channels=in_channels).to(DEVICE)
     criterion = nn.BCEWithLogitsLoss()  # Binary cross-entropy with logits
     optimizer = torch.optim.Adam(model.parameters(), lr=LR)
     
@@ -261,7 +275,7 @@ def train_model(train_videos, manifest, use_flow=False, epochs=EPOCHS, arch="res
     return model
 
 
-def evaluate_model(model, test_videos, manifest, use_flow=False):
+def evaluate_model(model, test_videos, manifest, use_flow=False, rgb_only=False):
     """
     Evaluate model on test videos using video-level aggregation.
 
@@ -281,7 +295,7 @@ def evaluate_model(model, test_videos, manifest, use_flow=False):
         Tuple of (auc, accuracy, num_videos)
         Note: auc may be None if only one class is present in test set
     """
-    test_ds = CrossGenDataset(test_videos, manifest, use_flow=use_flow)
+    test_ds = CrossGenDataset(test_videos, manifest, use_flow=use_flow, rgb_only=rgb_only)
     
     # Handle empty test set
     if len(test_ds) == 0:
@@ -357,15 +371,23 @@ def main():
                              "this plus the held-out generator's position, so a resumed "
                              "run reproduces the same folds as an uninterrupted one "
                              "(default: 42)")
+    parser.add_argument("--rgb-only", action="store_true",
+                        help="Use only RGB (3 channels), dropping FFT/residual. Ingredient "
+                             "probe 2: measures what those channels contribute to "
+                             "cross-generator generalization (see HANDOFF.md)")
     args = parser.parse_args()
     use_flow = args.use_flow
     arch = args.arch
     seed = args.seed
+    rgb_only = args.rgb_only
+    if use_flow and rgb_only:
+        raise ValueError("Cannot use both --use-flow and --rgb-only. Choose one.")
 
     print("\n" + "=" * 70)
     print("CROSS-GENERATOR GENERALIZATION EXPERIMENT")
     print("Leave-One-Generator-Out Training")
-    print(f"Mode: {'With Flow (7ch)' if use_flow else 'No Flow (5ch)'} | Arch: {arch}")
+    mode_label = "RGB-only (3ch)" if rgb_only else ("With Flow (7ch)" if use_flow else "No Flow (5ch)")
+    print(f"Mode: {mode_label} | Arch: {arch}")
     print("=" * 70)
 
     # Set random seeds for reproducibility. Each fold re-seeds from a derived
@@ -390,7 +412,7 @@ def main():
     # Each fold is written to its own file as soon as it finishes, so an
     # interrupted run resumes instead of losing everything: long jobs on this
     # machine get killed externally (HANDOFF.md) and a 16-fold run is hours.
-    fold_suffix = "_flow" if use_flow else ""
+    fold_suffix = "_rgb" if rgb_only else ("_flow" if use_flow else "")
     fold_dir = Path("results/cross_generator/folds")
     fold_dir.mkdir(parents=True, exist_ok=True)
 
@@ -441,11 +463,13 @@ def main():
         
         # Train model
         print(f"Training for {EPOCHS} epochs...")
-        model = train_model(train_videos, manifest, use_flow=use_flow, epochs=EPOCHS, arch=arch)
+        model = train_model(train_videos, manifest, use_flow=use_flow, epochs=EPOCHS,
+                            arch=arch, rgb_only=rgb_only)
 
         # Evaluate
         print("Evaluating on held-out generator...")
-        auc, acc, n_videos = evaluate_model(model, test_videos, manifest, use_flow=use_flow)
+        auc, acc, n_videos = evaluate_model(model, test_videos, manifest, use_flow=use_flow,
+                                            rgb_only=rgb_only)
         
         # Record results
         if auc is not None:
@@ -521,12 +545,13 @@ def main():
 
     # arch always included so multi-backbone sweeps (docs/EXPERIMENT_PLAN.md
     # Step D1) don't overwrite each other's results.
-    suffix = "_flow" if use_flow else ""
+    suffix = "_rgb" if rgb_only else ("_flow" if use_flow else "")
     out_name = f"results_{arch}{suffix}.json"
     with open(out_dir / out_name, "w") as f:
         json.dump({
             "experiment": "leave-one-generator-out",
             "use_flow": use_flow,
+            "rgb_only": rgb_only,
             "arch": arch,
             "epochs": EPOCHS,
             "results": results,

@@ -1,0 +1,6 @@
+{
+  "generator": "Text2VideoZero",
+  "auc": 0.8824181360201512,
+  "accuracy": 0.8834745762711864,
+  "n_test_videos": 472
+}

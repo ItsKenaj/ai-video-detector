@@ -1,0 +1,107 @@
+{
+  "experiment": "leave-one-generator-out",
+  "use_flow": false,
+  "rgb_only": true,
+  "arch": "efficientnet_b0",
+  "epochs": 3,
+  "results": [
+    {
+      "generator": "BDAnimateDiffLightning",
+      "auc": 0.9629890848026867,
+      "accuracy": 0.9279661016949152,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "CogVideoX5B",
+      "auc": 0.7454911838790932,
+      "accuracy": 0.8305084745762712,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "RunwayML",
+      "auc": 0.9051553316540722,
+      "accuracy": 0.8813559322033898,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "StableDiffusion",
+      "auc": 0.9800503778337532,
+      "accuracy": 0.9385593220338984,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "Veo",
+      "auc": 0.8198488664987406,
+      "accuracy": 0.8622881355932204,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "VideoPoet",
+      "auc": 0.9239630562552477,
+      "accuracy": 0.8961864406779662,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "DynamicCrafter",
+      "auc": 0.9384382871536525,
+      "accuracy": 0.9046610169491526,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "Latte",
+      "auc": 0.4829554995801847,
+      "accuracy": 0.809322033898305,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "SEINE",
+      "auc": 0.9673215785054576,
+      "accuracy": 0.9216101694915254,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "SVD",
+      "auc": 0.9190260285474391,
+      "accuracy": 0.8728813559322034,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "ZeroScope",
+      "auc": 0.8226028547439126,
+      "accuracy": 0.8919491525423728,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "ModelScope",
+      "auc": 0.9140890008396305,
+      "accuracy": 0.8305084745762712,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "OpenSora",
+      "auc": 0.6953148614609572,
+      "accuracy": 0.826271186440678,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "Pika",
+      "auc": 0.7235600335852225,
+      "accuracy": 0.8411016949152542,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "Text2VideoZero",
+      "auc": 0.8824181360201512,
+      "accuracy": 0.8834745762711864,
+      "n_test_videos": 472
+    },
+    {
+      "generator": "VideoCrafter2",
+      "auc": 0.9533165407220823,
+      "accuracy": 0.8622881355932204,
+      "n_test_videos": 472
+    }
+  ],
+  "average_auc": 0.8522837951301427,
+  "std_auc": 0.1293033631563203
+}

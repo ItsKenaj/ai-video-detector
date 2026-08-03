@@ -1,0 +1,36 @@
+{
+  "experiment": "family-holdout",
+  "arm": "unet",
+  "held_out": [
+    "ZeroScope",
+    "ModelScope",
+    "Text2VideoZero"
+  ],
+  "arch": "efficientnet_b0",
+  "seed": 42,
+  "epochs": 3,
+  "per_generator": {
+    "ZeroScope": {
+      "auc": 0.6515869017632242,
+      "accuracy": 0.7902542372881356,
+      "n_test_videos": 472,
+      "d1_fold_auc": 0.8947,
+      "drop_vs_d1": 0.24311309823677585
+    },
+    "ModelScope": {
+      "auc": 0.7181863979848867,
+      "accuracy": 0.8008474576271186,
+      "n_test_videos": 472,
+      "d1_fold_auc": 0.8999,
+      "drop_vs_d1": 0.18171360201511333
+    },
+    "Text2VideoZero": {
+      "auc": 0.8929638958858103,
+      "accuracy": 0.875,
+      "n_test_videos": 472,
+      "d1_fold_auc": 0.963,
+      "drop_vs_d1": 0.0700361041141897
+    }
+  },
+  "mean_drop_vs_d1": 0.1649542681220263
+}
