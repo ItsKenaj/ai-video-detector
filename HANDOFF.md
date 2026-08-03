@@ -1,4 +1,4 @@
-# Session handoff — 2026-08-03
+# Session handoff — 2026-08-03 (updated after Step F + probe 3)
 
 ## START HERE — state in one page
 
@@ -13,7 +13,8 @@ each generator, so all 16 appear in train/val/test).
 | shipped: trained 5-channel efficientnet_b0 | 0.9625 | 0.8615 (range 0.53-0.99) |
 | **frozen ViT-B/16 SWAG + logistic regression** | **0.9716** | **0.9392** (range 0.66-0.99) |
 
-**The five findings that matter, each measured not assumed:**
+**The eight findings that matter, each measured not assumed** (1-5 from the frozen-encoder and
+coverage work; 6-8 added 2026-08-03 by Step F and probe 3):
 
 1. **The generalization gap is a REPRESENTATION problem, not a missing temporal branch.** A
    logistic regression on frozen SWAG features beats the entire trained pipeline on *both* axes —
@@ -32,9 +33,32 @@ each generator, so all 16 appear in train/val/test).
    matters ~10-50x more than which seed you use. **Always use >=3 matched seeds and compare paired
    per-seed differences.**
 
-**Immediately runnable next step:** `data/features_seq/` now exists (2390 videos, exactly 8
-contiguous time-matched frames each) — the temporal architectures are unblocked. Nothing consumes
-it yet; a sequence dataset loader is the first piece of code needed.
+6. **Detectability is PAIRWISE, and coverage actively dilutes.** Step F's 16x16 transfer matrix:
+   Latte's *diagonal* is **0.9735** — it was never undetectable, it is *isolated*. Pooling all 15
+   other generators (0.6599) is **15.8 points worse** than its single best donor (ModelScope,
+   0.8176), and Latte is the only generator whose LOGO falls below its own column mean. Transfer is
+   also directional (max asymmetry 0.399) and the worst cells are *below chance* (Latte->Veo
+   0.3346). **Ask of new data "does it add an isolated generator," not "how many generators."**
+7. **The frame budget was starving specific generators.** Equalizing to 8 contiguous frames
+   (`features_seq`) moves the LOGO mean only +1.1 pts (p=0.47) but cuts std 40% and lifts the floor
+   16 points — Latte alone gains **+0.186** from preprocessing. Distinct from the 2026-08-01
+   frame-count analysis, which correctly cleared a *different* question (duration as a shortcut).
+8. **Inter-frame residuals carry real signal but are weaker than RGB, and fusion buys ~1 point.**
+   Probe 3: diff-only 0.8570 vs rgb 0.9456 (**-8.9 pts, p=0.0003**), yet nowhere near chance
+   (min 0.668). Concatenating them: **+0.96 pts, p=0.018** — but std *rises* and the floor *falls*,
+   regressing exactly Veo and Latte. He et al. report **+0.96 from concatenation** too; their whole
+   margin comes from *learned* CA fusion, which remains untested. The fps escape hatch was
+   pre-committed and then **refuted** (high-fps delta -0.080 vs low-fps -0.091).
+
+**Best model on the cross-generator metric so far:** frozen ViT-SWAG + LR on 8 contiguous frames,
+with the residual branch concatenated — **0.9610 mean**, but read finding 8's floor caveat before
+treating that as an improvement worth shipping.
+
+**Immediately runnable next steps:** all the cheap probes are spent. The live questions are
+(a) whether *learned* fusion beats concatenation — the one untested assumption under the He et al.
+candidate; (b) ingesting datasets that add *isolated* generators (user is auditing these); and
+(c) whether the fixed-8-frame budget, not the contiguity, is what produced finding 7 — testable by
+re-running the old strided sampling at a fixed 8-frame budget.
 
 **Do not:** rank anything on in-distribution AUC alone (finding 3 is exactly that trap); quote the
 cross-generator *mean* without its range; or assume "trained on generator X" means "reliable on X"
@@ -544,6 +568,193 @@ model (0.9625), which is the expected pattern. SWAG's pretraining scale is what 
 This makes the ship-with-disclosure plan considerably more defensible: the model being disclosed
 would be better on the trained generators *and* degrade far less predictably-badly outside them
 (cross-generator std 0.0797 vs 0.1476).
+
+## Step F — the 16x16 transfer matrix: DONE, and Latte is explained (2026-08-03)
+
+`training/transfer_matrix_experiment.py` (new). Train a logistic head on frozen ViT-SWAG features
+using **one** generator's videos as the synthetic class, evaluate against **every** generator.
+Ran in **37 seconds** on CPU — the cached `results/frozen_probe/features_vit_b_16_swag.npz` is what
+makes an experiment that would have been ~16 training runs essentially free. Full matrix in
+`results/transfer_matrix/transfer_matrix_vit_b_16_swag_seed42.json`.
+
+Three design choices that differ from D1, all deliberate (documented in the module docstring):
+**one fixed real train/test split across all 256 cells** (per-cell resampling would make columns
+incomparable — the cost is that these are not 1:1 with D1's 0.8615, so the in-matrix `logo` column
+is the comparison to use); **every generator split 2/3 train / 1/3 test including on the
+off-diagonal**, so all 256 cells are train/test disjoint and the diagonal is honest; and
+**`class_weight="balanced"`**, because training on one generator alone is ~0.2% positive frames
+for Text2VideoZero (75 frames vs ~22k real).
+
+| aggregate | AUC | meaning |
+|---|---|---|
+| mean diagonal | **0.9818** | train on A, test on held-out A videos |
+| mean off-diagonal | **0.8379** | single-generator transfer |
+| mean LOGO | **0.9342** | trained on the other 15 |
+| mean all-16 | **0.9667** | in-distribution reference |
+
+**Replication check:** mean LOGO 0.9342 here vs the frozen probe's 0.9392, under a *different*
+real split and a different train/test construction. The frozen-SWAG result reproduces.
+
+### Finding 1 — Latte is not hard. Latte is *isolated*. (Closes an open question.)
+
+**Latte's diagonal is 0.9735.** Train on Latte and you detect Latte nearly perfectly. Every prior
+result read Latte as intrinsically undetectable (0.48–0.66 across five model variants, flat across
+a 12x coverage increase). It is not — the signal is there and is linearly separable in frozen SWAG
+features. What Latte lacks is any generator that *shares* its signature.
+
+The precise statement, and Latte is the only generator for which it holds:
+
+| | best single donor | LOGO (pool all 15) | pooling gain |
+|---|---|---|---|
+| **Latte** | ModelScope **0.8176** | **0.6599** | **−0.1577** |
+| Text2VideoZero | VideoCrafter2 0.9904 | 0.8884 | −0.1021 |
+| Veo | RunwayML 0.9278 | 0.9346 | +0.0069 |
+| CogVideoX5B | RunwayML 0.9048 | 0.9488 | +0.0440 |
+
+**For Latte, pooling 15 generators is 15.8 points *worse* than picking the single right one.** It is
+also the only generator whose LOGO falls *below* its own column mean (−0.0241) — i.e. training on
+all 15 others is no better than training on one average generator. This extends D0's "coverage
+doesn't help novel generators" to something sharper: **coverage actively dilutes.** Adding
+generators that don't share the target's signature drags the decision boundary away from it.
+
+That reframes the phase-4 failure mode. It is not "some generators are undetectable." It is
+"detectability is pairwise, and our training pool has no partner for some targets."
+
+### Finding 2 — pairwise transfer is NOT additive, and the gap is large
+
+The Step F plan flagged non-additivity as a caveat. It is real and it is big:
+
+| target | column mean (avg single donor) | LOGO (pooled 15) | gain from pooling |
+|---|---|---|---|
+| Veo | 0.6734 | 0.9346 | **+0.2612** |
+| CogVideoX5B | 0.7407 | 0.9488 | **+0.2081** |
+| RunwayML | 0.8346 | 0.9774 | +0.1428 |
+| Latte | 0.6840 | 0.6599 | **−0.0241** |
+
+Veo is nearly the *worst* target pairwise (lowest column mean of all 16) and one of the best under
+pooling. So the matrix predicts subset performance poorly at the top end, exactly as warned —
+**do not use it to estimate subset performance without verifying the chosen subsets directly.**
+Its reliable use is structural: which generators are isolated, and which cluster.
+
+### Finding 3 — transfer is strongly directional
+
+Mean |A→B − B→A| = 0.0684, with a maximum of 0.3989 (Text2VideoZero→Veo 0.3681 vs
+Veo→Text2VideoZero 0.7670). "Generator similarity" is not a symmetric relation and should not be
+modelled as one.
+
+**Anti-transfer is real:** the worst cells are *below* chance — Latte→Veo **0.3346**,
+ModelScope→Veo 0.3601, Text2VideoZero→Veo 0.3681, Latte→BDAnimateDiffLightning 0.4770. Training on
+the wrong single generator does not merely fail to transfer; it produces a detector that
+systematically calls the target's videos real. This reproduces D0's k=1 below-chance result
+(mean 0.4801) and localizes it to specific pairs.
+
+### Finding 4 — a mutually-detecting cluster exists
+
+SEINE / SVD / DynamicCrafter / VideoCrafter2 / Pika transfer to each other at 0.97–0.997 in both
+directions (SVD→SEINE 0.9969, DynamicCrafter→SEINE 0.9923, SEINE→DynamicCrafter 0.9909). These are
+five generators' worth of training data buying roughly one generator's worth of coverage — relevant
+when deciding what new data is worth ingesting.
+
+**Practical consequence for data sourcing:** the question to ask of a candidate dataset is not
+"how many generators does it add" but "does it add a generator that is *isolated* in our current
+matrix, or another member of the SEINE/SVD/DynamicCrafter cluster." Latte's row and column say the
+frontier generators (Sora, Veo 3, Kling), which have no open-source relative, are likely to be
+isolated in exactly the same way — and Latte shows that condition costs ~30 AUC points that no
+amount of unrelated coverage recovers.
+
+**Caveats.** Single seed (the LR is deterministic, but the 2/3/1/3 split is not resampled). Each
+cell tests 25 synthetic videos against 397 real, so per-cell AUC is coarse — the aggregate
+structure is trustworthy, individual cells much less so. Diagonal cells train on 50 videos of a
+generator and test on 25 held-out videos of it, which is honest but small.
+
+## Ingredient probe 3 — inter-frame residuals: real signal, but weaker than RGB (2026-08-03)
+
+`training/temporal_residual_probe.py` (new). Tests the premise *shared* by both leading temporal
+methods — He et al.'s prediction error and MPF-Net's decoder-Jacobian residual structure — without
+building either architecture. Frozen ViT-SWAG + logistic regression + the same 16-fold LOGO and
+fixed split as Step F. Two arms, because one would have been uninterpretable:
+
+| arm | representation | mean AUC | std | min |
+|---|---|---|---|---|
+| Step F LOGO (reference) | 30 strided RGB frames, whole clip | 0.9342 | 0.0786 | 0.6599 |
+| **seq_rgb** (control) | 8 contiguous RGB frames | **0.9456** | **0.0469** | **0.8242** |
+| **seq_diff** | 7 adjacent-frame differences, alpha=10 | **0.8570** | 0.0912 | 0.6682 |
+
+### The control was not neutral — the new preprocessing is itself a result
+
+`seq_rgb` vs Step F: mean +1.1 pts (paired p=0.47, **not** significant), but **std falls 40%
+(0.0786 -> 0.0469) and the floor rises 16 points (0.6599 -> 0.8242)**. Per this project's own rule
+that the mean hides everything, the distribution is the finding.
+
+| generator | delta | | generator | delta |
+|---|---|---|---|---|
+| **Latte** | **+0.1859** | | CogVideoX5B | -0.0178 |
+| Text2VideoZero | +0.0851 | | RunwayML | -0.0261 |
+| BDAnimateDiffLightning | +0.0445 | | SVD | -0.0336 |
+| ZeroScope | +0.0332 | | **Veo** | **-0.1104** |
+
+**Latte goes 0.6599 -> 0.8458 from a preprocessing change alone.** With Step F's 0.9735 diagonal,
+Latte is now fully accounted for and should be retired as an open mystery.
+
+**Likely mechanism, with its evidence stated honestly.** Under `EVERY_N_FRAMES = 10`,
+frames-per-video tracked clip length: Text2VideoZero got **1** frame/video, Latte 2, while RunwayML
+got 26, Veo 20, real 27.9. `features_seq` equalizes everyone at 8, so starved generators gained
+budget and rich ones lost it. Spearman r(old frames/video, delta) = **-0.592, p=0.016**
+(Pearson -0.45, p=0.081). That is moderate evidence on n=16 carried substantially by the two
+extreme movers — the defensible claim is "frame budget is a large part of this," not "frame budget
+explains it." The clean test would be re-running the *old* strided sampling at a fixed 8-frame
+budget; not done.
+
+**This does not contradict the 2026-08-01 frame-count analysis, it asks a different question.**
+That analysis correctly cleared the model of *reading duration as a shortcut*. It never checked
+whether the frame *budget* was starving specific generators of training signal. The second question
+had teeth even though the first did not.
+
+### The temporal arm: signal is real, but it is strictly worse than RGB
+
+`seq_diff` vs `seq_rgb`, paired over 16 folds: **-8.9 points, p=0.00033, losing 14 of 16 folds.**
+Only Veo (+0.0251) and DynamicCrafter (+0.0017) improve. Worst: OpenSora -0.2442,
+ModelScope -0.2132, Text2VideoZero -0.1780, Latte -0.1776.
+
+**But it is nowhere near chance** — min 0.6682, mean 0.8570. So inter-frame residuals *do* carry
+substantial generator-agnostic signal, roughly comparable to the entire trained 5-channel pipeline's
+0.8615 cross-generator mean. The finding is "weaker than RGB," not "uninformative."
+
+**The pre-committed fps escape hatch is NOT supported.** MPF-Net warns its efficacy correlates with
+fps, and this was flagged *before running* as the reading that would make a null ambiguous. Testing
+it: high-fps generators (>=20fps, n=4) mean delta **-0.0804** vs low-fps (n=12) **-0.0913** —
+essentially identical. Spearman r(median fps, delta) = 0.465, p=0.069, and that is driven by
+OpenSora (24fps, -0.2442) as much as anything. Low frame rate does not explain the deficit, so this
+result stands on its own rather than being an artifact of our short generators.
+
+### Does the residual ADD to RGB? Yes — by exactly the amount He et al. report
+
+Video-level test (mean-pool each arm to one vector per video, then fit on `rgb`, `diff`, and
+`rgb||diff`; the per-frame probes cannot concatenate 8 RGB rows with 7 diff rows). Same folds and
+split. Results in `results/temporal_probe/fusion_videolevel_seed42.json`.
+
+| arm | mean AUC | std | min |
+|---|---|---|---|
+| rgb | 0.9514 | 0.0468 | 0.8216 |
+| diff | 0.8286 | 0.0933 | 0.6550 |
+| **rgb \|\| diff** | **0.9610** | 0.0540 | 0.8040 |
+
+**+0.96 points, p=0.018, winning 14/16 folds.** Small but statistically real — the residual is not
+redundant with RGB.
+
+**Two qualifications that matter more than the mean.** First, **std rises (0.0468 -> 0.0540) and
+the floor falls (0.8216 -> 0.8040)**, and the two regressions are Veo (-0.0176) and Latte (-0.0125)
+— the exact generators the whole phase is about. Concatenation buys average and costs the tail.
+Second, and this is the striking part: **He et al.'s own ablation reports f_glob 88.56 -> +f_local
+89.52, i.e. +0.96 from concatenation** — numerically identical to what we just measured. Their
+claim is that *learned channel-attention fusion* is what takes it to 92.46, a further +2.9.
+
+**Consequence for the bake-off.** This probe reproduces the concatenation rung of He et al.'s
+ablation and gets their number. It says nothing either way about the CA-fusion rung, which is where
+their entire margin lives. So the honest read is: **a two-branch design is worth building only if
+the learned fusion is the payoff — and that is now the single untested assumption the He et al.
+candidate rests on.** Concatenation alone is a ~1-point mean gain that makes the worst folds worse,
+which by this project's shipping criteria is not obviously a gain at all.
 
 ## Frame-count confound: found, quantified, largely CLEARED — and Step C deferred (2026-08-01)
 
