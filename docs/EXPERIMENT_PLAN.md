@@ -153,6 +153,30 @@ Caveat to state when reporting it: pairwise transfer does not capture non-additi
 and D0's evidence is that the dominant effect *is* pairwise — but a handful of the best predicted
 subsets should be verified directly before any of it is acted on.
 
+### RESULT (DONE, 2026-08-03, `training/transfer_matrix_experiment.py`, 37s on CPU)
+
+mean diagonal **0.9818** · mean off-diagonal **0.8379** · mean LOGO **0.9342** · mean all-16
+**0.9667**. The LOGO mean reproduces the frozen probe's 0.9392 under a different real split.
+Full tables and the four findings in `HANDOFF.md`.
+
+**The headline: Latte is explained.** Its diagonal is **0.9735** — train on Latte, detect Latte.
+It was never undetectable; it is *isolated*. It is the only generator where pooling all 15 others
+(0.6599) is worse than its best single donor (ModelScope, 0.8176) — **−15.8 points** — and the
+only one whose LOGO falls below its own column mean. **Coverage does not merely fail to help a
+novel generator; it actively dilutes.**
+
+**The caveat above was correct and is now quantified.** Veo has the lowest column mean of all 16
+(0.6734) and one of the strongest LOGO scores (0.9346) — a +26.1-point non-additive gain. So the
+matrix must not be used to estimate subset performance at the top end. Its reliable use is
+structural: identifying isolated generators versus clusters. Transfer is also strongly directional
+(mean |A→B − B→A| = 0.068, max 0.399) and the worst cells are *below chance*
+(Latte→Veo 0.3346) — training on the wrong single generator inverts.
+
+**Consequence for data sourcing (Step D2 / new datasets):** the question to ask of a candidate
+dataset is not "how many generators does it add" but "does it add an *isolated* generator, or
+another member of the SEINE/SVD/DynamicCrafter/VideoCrafter2/Pika cluster" — five generators that
+transfer to each other at 0.97–0.997 and therefore buy roughly one generator's worth of coverage.
+
 ## Step C — temporal architecture (CNN+LSTM)
 
 Bigger lift: needs a new dataset path yielding frame *sequences* rather than the independent-frame

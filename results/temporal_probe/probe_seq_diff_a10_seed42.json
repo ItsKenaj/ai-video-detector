@@ -1,0 +1,30 @@
+{
+  "experiment": "temporal-residual-probe",
+  "arm": "seq_diff",
+  "alpha": 10.0,
+  "seed": 42,
+  "C": 1.0,
+  "encoder": "vit_b_16_swag",
+  "n_videos": 2389,
+  "per_generator": {
+    "BDAnimateDiffLightning": 0.9193954659949622,
+    "CogVideoX5B": 0.8770780856423174,
+    "DynamicCrafter": 0.9943576826196474,
+    "Latte": 0.6682115869017633,
+    "ModelScope": 0.7133501259445844,
+    "OpenSora": 0.6946095717884132,
+    "Pika": 0.9336020151133501,
+    "RunwayML": 0.8997481108312343,
+    "SEINE": 0.9057934508816121,
+    "SVD": 0.8365743073047859,
+    "StableDiffusion": 0.908110831234257,
+    "Text2VideoZero": 0.7954659949622166,
+    "Veo": 0.8493045668601468,
+    "VideoCrafter2": 0.9489168765743072,
+    "VideoPoet": 0.8984382871536524,
+    "ZeroScope": 0.8692191435768263
+  },
+  "mean_auc": 0.8570110064615047,
+  "median_auc": 0.8877581863979849,
+  "std_auc": 0.09119925248634062
+}
