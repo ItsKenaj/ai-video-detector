@@ -1,4 +1,59 @@
-# Session handoff — 2026-07-31 (Step B2 complete, Step D1 in flight)
+# Session handoff — 2026-08-03
+
+## START HERE — state in one page
+
+**The question phase 4 exists to answer:** does this detector work on generators it was not
+trained on? The shipped 0.9551 AUC never measured that (`scripts/create_splits.py` splits *within*
+each generator, so all 16 appear in train/val/test).
+
+**The answer, and the best model found so far:**
+
+| model | in-distribution AUC | cross-generator AUC (16-fold LOGO) |
+|---|---|---|
+| shipped: trained 5-channel efficientnet_b0 | 0.9625 | 0.8615 (range 0.53-0.99) |
+| **frozen ViT-B/16 SWAG + logistic regression** | **0.9716** | **0.9392** (range 0.66-0.99) |
+
+**The five findings that matter, each measured not assumed:**
+
+1. **The generalization gap is a REPRESENTATION problem, not a missing temporal branch.** A
+   logistic regression on frozen SWAG features beats the entire trained pipeline on *both* axes —
+   no temporal modelling, no re-preprocessing, no architecture search.
+2. **It is the pretraining data, not the freezing.** Controls: freezing alone **-1.2** (frozen
+   efficientnet is *worse* than trained), ViT architecture +2.4, SWAG's ~3.6B-image pretraining
+   **+6.5**. This contradicts the mechanism DeCoF and He et al. both credit.
+3. **The FFT and residual channels contribute nothing cross-generator** (paired p=0.64), despite
+   being the founding premise of the 5-channel design. They help in-distribution — which is why
+   the shipped number looked good — and are actively harmful on Veo (+0.248 from dropping them).
+4. **More training generators does not fix novel generators.** D0: coverage raised the aggregate
+   0.52 -> 0.76, but the climb tracked *lineage proximity*, not count. Latte, with no relative in
+   the training pool, stayed flat at chance across a 12x increase in generator count.
+5. **Noise is architecture-specific, and generator identity dominates it.** Seed SD ranged
+   0.29-1.65 pts depending on backbone; per-generator SD is 0.1476. Which generator you hold out
+   matters ~10-50x more than which seed you use. **Always use >=3 matched seeds and compare paired
+   per-seed differences.**
+
+**Immediately runnable next step:** `data/features_seq/` now exists (2390 videos, exactly 8
+contiguous time-matched frames each) — the temporal architectures are unblocked. Nothing consumes
+it yet; a sequence dataset loader is the first piece of code needed.
+
+**Do not:** rank anything on in-distribution AUC alone (finding 3 is exactly that trap); quote the
+cross-generator *mean* without its range; or assume "trained on generator X" means "reliable on X"
+(OpenSora sits at 36.1% FN *inside* the training set).
+
+**Not shipping until the user says so.** Agreed disclosure framing: per-generator measured
+performance, plus an explicit statement that **performance on an unseen generator is not
+predictable from these numbers** — Latte as the named example — rather than a single
+"generalization metric."
+
+**Key files:** `docs/EXPERIMENT_PLAN.md` (phase-4 plan), `docs/TEMPORAL_ARCHITECTURE_SURVEY.md`
+(literature + 3-phase plan), `docs/PIPELINE.md` (phases 1-2 bug log), `docs/PROVENANCE.md`
+(sources). Results JSONs are now tracked in git under `results/`.
+
+---
+
+# Detailed log
+
+## Earlier header (2026-07-31, Step B2 complete, Step D1 in flight)
 
 Written at a clean breakpoint (Step A and Step B of the experiment plan both done;
 Step B's results are in and raise a real question the user needs to weigh in on before
@@ -435,6 +490,60 @@ with Veo as a +0.25 outlier.
 temporal branch.** A frozen general-purpose encoder with a *linear head* closes most of it, with
 no temporal modelling, no re-preprocessing, and no architecture bake-off. Step C and the bake-off
 should be re-scoped around this rather than around CNN+LSTM on the current features.
+
+## Preprocessing fixed for the temporal branch — DONE (2026-08-03)
+
+`preprocessing/extract_sequences.py` (new) writes **`data/features_seq/`**. `data/features/` is
+untouched, so every existing result stands and nothing needs re-running.
+
+| property | value | why |
+|---|---|---|
+| videos | 2390 (1119 real, 1271 synthetic) | 12 skipped, too short to supply 8 frames |
+| frames per video | **exactly 8, contiguous** | fixed L means clip length cannot leak (it predicted the label at AUC 0.9466 before) |
+| sampling | contiguous run at a computed stride | adjacent-frame residuals now computable — the signal He et al. and MPF-Net both need |
+| stride | `round(source_fps / 8)` | time-matches the window across classes |
+| window span | real median **0.93s**, synthetic **0.88s** | was ~10s vs ~2s; an fps confound already cost this project one debugging round |
+| start offset | random per video, recorded in manifest | MPF-Net's answer to "artifacts occur anywhere" without leaking length |
+| channels | RGB only | probe 2 showed FFT/residual add nothing cross-generator; trivially extended later |
+| size | 2.5GB | vs 39GB for `data/features/` |
+
+`data/features_seq/sequence_manifest.json` records per video: start offset, stride, source fps,
+total source frames, label, and source path — so any run is reproducible.
+
+**Choice of L=8 (~1s) over L=16 (~2s), deliberately:** a dry run showed L=16 excludes 83 videos vs
+8 at L=16... precisely, L=8 skips 8 videos and L=16 skips 83. The short generators (Latte,
+ModelScope) have only ~16 source frames, so L=16 would preferentially drop the generators we
+already handle worst — biasing generator representation in the direction that flatters us. Revisit
+L=16 if a 1s window proves too short; the script takes `--seq-len`.
+
+**Nothing consumes this yet.** Next code needed: a sequence dataset loader (analogous to
+`training/dataset_loader.py` but yielding `[T, C, H, W]` per video with one label), then the
+temporal candidates ranked in `docs/TEMPORAL_ARCHITECTURE_SURVEY.md` §4 phase 3.
+
+## Both metrics together — frozen ViT-SWAG dominates on BOTH axes (2026-08-03)
+
+In-distribution measured on the standard 371-video test split (`splits/test_videos.txt`), same
+protocol as the 0.9625 headline: fit on the train split, video-level mean-pooled score on test.
+Cross-generator is the 16-fold leave-one-generator-out mean.
+
+| model | in-distribution AUC | cross-generator AUC |
+|---|---|---|
+| shipped design: trained 5-channel efficientnet_b0 | 0.9625 | 0.8615 |
+| frozen ViT-B/16 ImageNet + LR | 0.9010 | 0.8740 |
+| frozen efficientnet_b0 ImageNet + LR | 0.9052 | 0.8497 |
+| **frozen ViT-SWAG + LR** | **0.9716** | **0.9392** |
+
+**There is no in-distribution/generalization tradeoff to manage here.** The prediction going in
+was that frozen ViT-SWAG would lose in-distribution — probe 2 showed the FFT/residual channels
+*do* help there — and that we would have to trade one axis against the other. That was wrong: a
+logistic regression on frozen features beats the shipped design on both.
+
+Note the ImageNet-pretrained frozen arms are clearly worse in-distribution (0.90) than the trained
+model (0.9625), which is the expected pattern. SWAG's pretraining scale is what breaks it.
+
+This makes the ship-with-disclosure plan considerably more defensible: the model being disclosed
+would be better on the trained generators *and* degrade far less predictably-badly outside them
+(cross-generator std 0.0797 vs 0.1476).
 
 ## Frame-count confound: found, quantified, largely CLEARED — and Step C deferred (2026-08-01)
 
