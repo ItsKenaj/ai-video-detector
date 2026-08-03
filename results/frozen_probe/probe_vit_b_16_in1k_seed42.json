@@ -1,0 +1,91 @@
+{
+  "experiment": "frozen-encoder-probe",
+  "encoder": "vit_b_16_in1k",
+  "seed": 42,
+  "C": 1.0,
+  "per_generator": {
+    "BDAnimateDiffLightning": {
+      "auc": 0.9241645675902603,
+      "accuracy": 0.9088983050847458,
+      "n_test_videos": 472
+    },
+    "CogVideoX5B": {
+      "auc": 0.877246011754828,
+      "accuracy": 0.8813559322033898,
+      "n_test_videos": 472
+    },
+    "DynamicCrafter": {
+      "auc": 0.9590260285474391,
+      "accuracy": 0.9364406779661016,
+      "n_test_videos": 472
+    },
+    "Latte": {
+      "auc": 0.5174475230898404,
+      "accuracy": 0.8199152542372882,
+      "n_test_videos": 472
+    },
+    "ModelScope": {
+      "auc": 0.8108480268681779,
+      "accuracy": 0.8665254237288136,
+      "n_test_videos": 472
+    },
+    "OpenSora": {
+      "auc": 0.8734844668345928,
+      "accuracy": 0.8707627118644068,
+      "n_test_videos": 472
+    },
+    "Pika": {
+      "auc": 0.9224181360201511,
+      "accuracy": 0.9110169491525424,
+      "n_test_videos": 472
+    },
+    "RunwayML": {
+      "auc": 0.9556339210747271,
+      "accuracy": 0.9300847457627118,
+      "n_test_videos": 472
+    },
+    "SEINE": {
+      "auc": 0.9371956339210747,
+      "accuracy": 0.9194915254237288,
+      "n_test_videos": 472
+    },
+    "SVD": {
+      "auc": 0.9570780856423174,
+      "accuracy": 0.8961864406779662,
+      "n_test_videos": 472
+    },
+    "StableDiffusion": {
+      "auc": 0.9478757346767422,
+      "accuracy": 0.9046610169491526,
+      "n_test_videos": 472
+    },
+    "Text2VideoZero": {
+      "auc": 0.8981024349286314,
+      "accuracy": 0.902542372881356,
+      "n_test_videos": 472
+    },
+    "Veo": {
+      "auc": 0.8633081444164568,
+      "accuracy": 0.885593220338983,
+      "n_test_videos": 472
+    },
+    "VideoCrafter2": {
+      "auc": 0.9384382871536523,
+      "accuracy": 0.9216101694915254,
+      "n_test_videos": 472
+    },
+    "VideoPoet": {
+      "auc": 0.9198320738874894,
+      "accuracy": 0.8961864406779662,
+      "n_test_videos": 472
+    },
+    "ZeroScope": {
+      "auc": 0.6817800167926114,
+      "accuracy": 0.8305084745762712,
+      "n_test_videos": 472
+    }
+  },
+  "mean_auc": 0.8739924433249371,
+  "median_auc": 0.9211251049538203,
+  "std_auc": 0.11460063314192284
+}

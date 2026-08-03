@@ -1,0 +1,45 @@
+{
+  "experiment": "leave-one-generator-out",
+  "use_flow": true,
+  "epochs": 3,
+  "results": [
+    {
+      "generator": "BDAnimateDiffLightning",
+      "auc": 0.5491228070175439,
+      "accuracy": 0.7169811320754716,
+      "n_test_videos": 53
+    },
+    {
+      "generator": "CogVideoX5B",
+      "auc": 0.7578947368421052,
+      "accuracy": 0.6792452830188679,
+      "n_test_videos": 53
+    },
+    {
+      "generator": "RunwayML",
+      "auc": 0.7280701754385964,
+      "accuracy": 0.6981132075471698,
+      "n_test_videos": 53
+    },
+    {
+      "generator": "StableDiffusion",
+      "auc": 0.956140350877193,
+      "accuracy": 0.8679245283018868,
+      "n_test_videos": 53
+    },
+    {
+      "generator": "Veo",
+      "auc": 0.9473684210526315,
+      "accuracy": 0.9056603773584906,
+      "n_test_videos": 53
+    },
+    {
+      "generator": "VideoPoet",
+      "auc": 0.8929824561403509,
+      "accuracy": 0.8301886792452831,
+      "n_test_videos": 53
+    }
+  ],
+  "average_auc": 0.8052631578947368,
+  "std_auc": 0.1440271453957712
+}

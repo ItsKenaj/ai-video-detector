@@ -1,0 +1,41 @@
+{
+  "experiment": "generator-coverage",
+  "k": 2,
+  "draw": 0,
+  "train_generators": [
+    "SEINE",
+    "VideoCrafter2"
+  ],
+  "held_out": [
+    "Latte",
+    "Pika",
+    "ModelScope",
+    "StableDiffusion"
+  ],
+  "arch": "efficientnet_b0",
+  "seed": 2042,
+  "epochs": 3,
+  "per_generator": {
+    "Latte": {
+      "auc": 0.38052057094878255,
+      "accuracy": 0.8389830508474576,
+      "n_test_videos": 472
+    },
+    "Pika": {
+      "auc": 0.6207556675062972,
+      "accuracy": 0.8389830508474576,
+      "n_test_videos": 472
+    },
+    "ModelScope": {
+      "auc": 0.7178505457598654,
+      "accuracy": 0.8411016949152542,
+      "n_test_videos": 472
+    },
+    "StableDiffusion": {
+      "auc": 0.6791939546599497,
+      "accuracy": 0.8432203389830508,
+      "n_test_videos": 472
+    }
+  },
+  "mean_auc": 0.5995801847187237
+}

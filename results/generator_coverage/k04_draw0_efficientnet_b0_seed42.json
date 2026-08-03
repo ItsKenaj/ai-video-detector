@@ -1,0 +1,43 @@
+{
+  "experiment": "generator-coverage",
+  "k": 4,
+  "draw": 0,
+  "train_generators": [
+    "BDAnimateDiffLightning",
+    "DynamicCrafter",
+    "Veo",
+    "VideoCrafter2"
+  ],
+  "held_out": [
+    "Latte",
+    "Pika",
+    "ModelScope",
+    "StableDiffusion"
+  ],
+  "arch": "efficientnet_b0",
+  "seed": 4042,
+  "epochs": 3,
+  "per_generator": {
+    "Latte": {
+      "auc": 0.5367254408060453,
+      "accuracy": 0.8432203389830508,
+      "n_test_videos": 472
+    },
+    "Pika": {
+      "auc": 0.5919059613769941,
+      "accuracy": 0.8516949152542372,
+      "n_test_videos": 472
+    },
+    "ModelScope": {
+      "auc": 0.743408900083963,
+      "accuracy": 0.8834745762711864,
+      "n_test_videos": 472
+    },
+    "StableDiffusion": {
+      "auc": 0.9071032745591939,
+      "accuracy": 0.9067796610169492,
+      "n_test_videos": 472
+    }
+  },
+  "mean_auc": 0.6947858942065491
+}

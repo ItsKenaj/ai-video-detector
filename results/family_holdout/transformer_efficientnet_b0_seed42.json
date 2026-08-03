@@ -1,0 +1,36 @@
+{
+  "experiment": "family-holdout",
+  "arm": "transformer",
+  "held_out": [
+    "Latte",
+    "OpenSora",
+    "CogVideoX5B"
+  ],
+  "arch": "efficientnet_b0",
+  "seed": 42,
+  "epochs": 3,
+  "per_generator": {
+    "Latte": {
+      "auc": 0.5347103274559194,
+      "accuracy": 0.826271186440678,
+      "n_test_videos": 472,
+      "d1_fold_auc": 0.5261,
+      "drop_vs_d1": -0.008610327455919387
+    },
+    "OpenSora": {
+      "auc": 0.7486146095717885,
+      "accuracy": 0.8453389830508474,
+      "n_test_videos": 472,
+      "d1_fold_auc": 0.6693,
+      "drop_vs_d1": -0.07931460957178849
+    },
+    "CogVideoX5B": {
+      "auc": 0.9148278757346767,
+      "accuracy": 0.8961864406779662,
+      "n_test_videos": 472,
+      "d1_fold_auc": 0.8278,
+      "drop_vs_d1": -0.08702787573467674
+    }
+  },
+  "mean_drop_vs_d1": -0.05831760425412821
+}

@@ -1,0 +1,207 @@
+{
+  "experiment": "single-to-cross-generator",
+  "use_flow": true,
+  "epochs": 5,
+  "results": [
+    {
+      "train_generator": "BDAnimateDiffLightning",
+      "overall_auc": 0.7020952380952381,
+      "overall_accuracy": 0.3181818181818182,
+      "n_test_videos": 110,
+      "per_generator": {
+        "CogVideoX5B": {
+          "auc": 0.7695238095238095,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "RunwayML": {
+          "auc": 0.6133333333333333,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "StableDiffusion": {
+          "auc": 0.8266666666666667,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "Veo": {
+          "auc": 0.5161904761904762,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "VideoPoet": {
+          "auc": 0.7847619047619048,
+          "accuracy": 0.7,
+          "n_videos": 50
+        }
+      }
+    },
+    {
+      "train_generator": "CogVideoX5B",
+      "overall_auc": 0.42171428571428576,
+      "overall_accuracy": 0.33636363636363636,
+      "n_test_videos": 110,
+      "per_generator": {
+        "BDAnimateDiffLightning": {
+          "auc": 0.15619047619047616,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "RunwayML": {
+          "auc": 0.5523809523809523,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "StableDiffusion": {
+          "auc": 0.33904761904761904,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "Veo": {
+          "auc": 0.33904761904761904,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "VideoPoet": {
+          "auc": 0.7219047619047619,
+          "accuracy": 0.74,
+          "n_videos": 50
+        }
+      }
+    },
+    {
+      "train_generator": "RunwayML",
+      "overall_auc": 0.7234285714285715,
+      "overall_accuracy": 0.4090909090909091,
+      "n_test_videos": 110,
+      "per_generator": {
+        "BDAnimateDiffLightning": {
+          "auc": 0.43047619047619046,
+          "accuracy": 0.68,
+          "n_videos": 50
+        },
+        "CogVideoX5B": {
+          "auc": 0.779047619047619,
+          "accuracy": 0.78,
+          "n_videos": 50
+        },
+        "StableDiffusion": {
+          "auc": 0.7752380952380953,
+          "accuracy": 0.74,
+          "n_videos": 50
+        },
+        "Veo": {
+          "auc": 0.8304761904761906,
+          "accuracy": 0.74,
+          "n_videos": 50
+        },
+        "VideoPoet": {
+          "auc": 0.8019047619047619,
+          "accuracy": 0.68,
+          "n_videos": 50
+        }
+      }
+    },
+    {
+      "train_generator": "StableDiffusion",
+      "overall_auc": 0.7253333333333334,
+      "overall_accuracy": 0.32727272727272727,
+      "n_test_videos": 110,
+      "per_generator": {
+        "BDAnimateDiffLightning": {
+          "auc": 0.6647619047619048,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "CogVideoX5B": {
+          "auc": 0.699047619047619,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "RunwayML": {
+          "auc": 0.6933333333333334,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "Veo": {
+          "auc": 0.6533333333333333,
+          "accuracy": 0.72,
+          "n_videos": 50
+        },
+        "VideoPoet": {
+          "auc": 0.9161904761904762,
+          "accuracy": 0.7,
+          "n_videos": 50
+        }
+      }
+    },
+    {
+      "train_generator": "Veo",
+      "overall_auc": 0.5432380952380952,
+      "overall_accuracy": 0.32727272727272727,
+      "n_test_videos": 110,
+      "per_generator": {
+        "BDAnimateDiffLightning": {
+          "auc": 0.6095238095238096,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "CogVideoX5B": {
+          "auc": 0.36,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "RunwayML": {
+          "auc": 0.5771428571428572,
+          "accuracy": 0.72,
+          "n_videos": 50
+        },
+        "StableDiffusion": {
+          "auc": 0.5276190476190477,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "VideoPoet": {
+          "auc": 0.6419047619047619,
+          "accuracy": 0.7,
+          "n_videos": 50
+        }
+      }
+    },
+    {
+      "train_generator": "VideoPoet",
+      "overall_auc": 0.8011428571428573,
+      "overall_accuracy": 0.38181818181818183,
+      "n_test_videos": 110,
+      "per_generator": {
+        "BDAnimateDiffLightning": {
+          "auc": 0.8,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "CogVideoX5B": {
+          "auc": 0.8495238095238096,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "RunwayML": {
+          "auc": 0.68,
+          "accuracy": 0.7,
+          "n_videos": 50
+        },
+        "StableDiffusion": {
+          "auc": 0.9295238095238095,
+          "accuracy": 0.82,
+          "n_videos": 50
+        },
+        "Veo": {
+          "auc": 0.7466666666666667,
+          "accuracy": 0.72,
+          "n_videos": 50
+        }
+      }
+    }
+  ],
+  "average_auc": 0.6528253968253969,
+  "std_auc": 0.12915721541507766
+}

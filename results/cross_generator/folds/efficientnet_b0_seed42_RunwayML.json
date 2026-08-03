@@ -1,0 +1,6 @@
+{
+  "generator": "RunwayML",
+  "auc": 0.8787909319899244,
+  "accuracy": 0.8792372881355932,
+  "n_test_videos": 472
+}

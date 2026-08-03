@@ -1,0 +1,51 @@
+[
+  {
+    "name": "ResNet18 (RGB+FFT+Res)",
+    "arch": "resnet18",
+    "channels": 5,
+    "auc": 0.9551326815642458,
+    "accuracy": 0.9029649595687331
+  },
+  {
+    "name": "ResNet18 (RGB+FFT+Res+Flow)",
+    "arch": "resnet18",
+    "channels": 7,
+    "auc": 0.9148355058969584,
+    "accuracy": 0.8523676880222841
+  },
+  {
+    "name": "ResNet18 (seed=123, noise floor)",
+    "arch": "resnet18",
+    "channels": 5,
+    "auc": 0.9221077746741154,
+    "accuracy": 0.8517520215633423
+  },
+  {
+    "name": "ResNet34",
+    "arch": "resnet34",
+    "channels": 5,
+    "auc": 0.8915851955307262,
+    "accuracy": 0.8086253369272237
+  },
+  {
+    "name": "ResNet50",
+    "arch": "resnet50",
+    "channels": 5,
+    "auc": 0.9484695065176908,
+    "accuracy": 0.8867924528301887
+  },
+  {
+    "name": "EfficientNet-B0",
+    "arch": "efficientnet_b0",
+    "channels": 5,
+    "auc": 0.9667132216014898,
+    "accuracy": 0.9137466307277629
+  },
+  {
+    "name": "ResNet18 (inflated stem, A2)",
+    "arch": "resnet18",
+    "channels": 5,
+    "auc": 0.9458798882681565,
+    "accuracy": 0.8733153638814016
+  }
+]
