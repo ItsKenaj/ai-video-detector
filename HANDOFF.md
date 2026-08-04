@@ -1,4 +1,4 @@
-# Session handoff — 2026-08-03 (updated after Step F + probe 3)
+# Session handoff — 2026-08-04 (frontier eval + operating point)
 
 ## START HERE — state in one page
 
@@ -6,15 +6,21 @@
 trained on? The shipped 0.9551 AUC never measured that (`scripts/create_splits.py` splits *within*
 each generator, so all 16 appear in train/val/test).
 
-**The answer, and the best model found so far:**
+**The answer: yes, substantially — and the remaining problem is no longer generalization.**
 
-| model | in-distribution AUC | cross-generator AUC (16-fold LOGO) |
-|---|---|---|
-| shipped: trained 5-channel efficientnet_b0 | 0.9625 | 0.8615 (range 0.53-0.99) |
-| **frozen ViT-B/16 SWAG + logistic regression** | **0.9716** | **0.9392** (range 0.66-0.99) |
+| model | in-distribution | LOGO over our 16 | **17 unseen FRONTIER generators** |
+|---|---|---|---|
+| shipped: trained 5-channel efficientnet_b0 | 0.9625 | 0.8615 (range 0.53-0.99) | not measured |
+| frozen ViT-SWAG + LR (rgb, 30 strided frames) | 0.9716 | 0.9392 (range 0.66-0.99) | — |
+| **frozen ViT-SWAG + LR, `both`, 8 contiguous frames** | — | 0.9610 | **0.9549 (min 0.8614)** |
 
-**The eight findings that matter, each measured not assumed** (1-5 from the frozen-encoder and
-coverage work; 6-8 added 2026-08-03 by Step F and probe 3):
+The frontier column is the one that answers the founding question — Sora, Sora 2, Kling 2.1,
+Veo 2/3/3.1, Wan 2.1, Hunyuan, Mochi 1, Ray2, Seedance, Marey, Gen-3 Alpha. 5 splits, error bars
+below 0.018. **But see finding 11: at a 5% false-positive rate, unwatermarked Sora 2 is caught only
+49% of the time. AUC is not the deployment metric.**
+
+**The twelve findings that matter, each measured not assumed** (1-5 frozen-encoder and coverage
+work; 6-8 Step F and probe 3, 2026-08-03; 9-12 frontier eval, operating point and calibration, 2026-08-04):
 
 1. **The generalization gap is a REPRESENTATION problem, not a missing temporal branch.** A
    logistic regression on frozen SWAG features beats the entire trained pipeline on *both* axes —
@@ -50,15 +56,45 @@ coverage work; 6-8 added 2026-08-03 by Step F and probe 3):
    margin comes from *learned* CA fusion, which remains untested. The fps escape hatch was
    pre-committed and then **refuted** (high-fps delta -0.080 vs low-fps -0.091).
 
-**Best model on the cross-generator metric so far:** frozen ViT-SWAG + LR on 8 contiguous frames,
-with the residual branch concatenated — **0.9610 mean**, but read finding 8's floor caveat before
-treating that as an improvement worth shipping.
+9. **IT WORKS ON FRONTIER GENERATORS — the question phase 4 exists to answer.** 1786 clips, 17
+   unseen generators (Sora, **Sora 2**, Kling 2.1, Veo 2/3/3.1, Wan, Hunyuan, Mochi, Ray2,
+   Seedance, Marey, Gen-3): **mean 0.9549, min 0.8614** over 5 splits. D1's worst fold was 0.5261.
+   Both controls pass — Pika anchor bounds provenance at −0.014; the bitrate baseline shows the
+   eval set *is* confounded but the model is not using it (r=0.008 with model AUC; where bitrate is
+   at chance the model still scores 0.979). Watermark removal costs only 5.4 pts.
+10. **Finding 8 was REVERSED out of distribution.** In-domain, fusion was +0.0096 with a worse
+   floor. On frontier generators, over 5 matched splits: **+0.0185, 17/17, p=8.3e-06**, floor
+   improves too. The temporal branch helps *more* the further out of distribution you go. **LOGO
+   over our own 16 pointed the wrong way** — treat it as a weak proxy for "unseen frontier model."
+11. **The binding constraint is now the OPERATING POINT, not generalization.** AUC 0.8614 on
+   unwatermarked Sora 2 means **TPR 0.491 at 5% FPR, 0.260 at 1%**. Validation-chosen thresholds
+   also overshoot (target 1% → realised 1.68% ± 1.19%). Raw scores are overconfident (ECE 0.042);
+   isotonic recalibration roughly halves it. **Quote TPR at the shipped FPR, never AUC alone.**
+12. **Calibration transfers only PARTLY, and the phase-4 trap is now quantified.** Isotonic cuts
+   frontier ECE 0.0768 → 0.0522 (worth shipping), but that is **2.4x** the in-distribution 0.0220.
+   On frontier generators the model is wrong ~12% of the time and **~60% confident when wrong**
+   (unwatermarked Sora 2: wrong 28%, 68% confident when wrong). The original "false negative at
+   MEDIUM confidence" was not a fluke — it is a stable property that survives calibration.
+   **Ship the calibrator; do NOT display a fine-grained confidence percentage.**
 
-**Immediately runnable next steps:** all the cheap probes are spent. The live questions are
-(a) whether *learned* fusion beats concatenation — the one untested assumption under the He et al.
-candidate; (b) ingesting datasets that add *isolated* generators (user is auditing these); and
-(c) whether the fixed-8-frame budget, not the contiguity, is what produced finding 7 — testable by
-re-running the old strided sampling at a fixed 8-frame budget.
+**Best model:** frozen ViT-SWAG + LR, 8 contiguous frames, **`both` config** (RGB ‖ inter-frame
+diff), with an isotonic calibrator. Persisted by `training/fit_frozen_model.py`; scorable on raw
+video via `inference/predict_video_frozen.py`.
+
+**Error bars now exist:** max per-generator SD over 5 splits is 0.0179. Every single-split number
+in this file survives reseeding.
+
+**UNCOMMITTED as of this writing:** `training/operating_point.py`, `training/calibration_check.py`, `results/operating_point/`, `results/calibration/`, and
+this file's finding-9/10/11 + operating-point sections. The frontier-eval work *is* committed
+(`c86af9e`). The operating-point work was left uncommitted deliberately — the user approved the
+frontier commit specifically and then went to sleep, and the standing rule is that one approval
+does not carry to the next commit. Nothing is lost; it just needs a "yes."
+
+**Immediately runnable next steps:** (a) **re-export the serving artifact** — `web/backend` still
+loads `artifacts/resnet18_v1/`, a resnet18 whose cross-generator performance was never measured,
+while the pieces to replace it now exist; (b) **compression robustness** — transcode the eval set to
+common CRFs and re-measure, which also settles the bitrate-contaminated generators properly;
+(c) whether *learned* fusion beats concatenation, now the one untested assumption under He et al.
 
 **Do not:** rank anything on in-distribution AUC alone (finding 3 is exactly that trap); quote the
 cross-generator *mean* without its range; or assume "trained on generator X" means "reliable on X"
@@ -855,6 +891,212 @@ detector is reading generation traces, not the logo. Worth having tested — it 
   (`evaluate_videos.py:129`), and for deployment the operating point matters more than AUC.
 - The CRF-controlled re-run (transcode everything to a common bitrate) is still the clean way to
   settle the contaminated generators; the three arguments above are strong but indirect.
+
+## Operating point + error bars — the deployment picture (2026-08-04)
+
+`training/operating_point.py` (new). Closes two gaps at once because they are entangled: every
+frozen-feature number in phase 4 came from a *single* split, and the 0.5 threshold has never been
+tuned. 5 splits x 2 configs, all on cached features — **9 seconds**.
+
+Method differences from every prior script, each deliberate: a **three-way** split (train/val/test)
+because choosing a threshold on test and then evaluating it there reports an optimistically biased
+operating point; the threshold is chosen on **real validation videos only**, never on frontier clips
+(that would leak the thing being measured) and never on synthetic data (FPR is a property of the
+real class); and results are reported as **TPR at fixed FPR**, the question a deployer actually asks.
+
+### Result 1 — everything survives reseeding
+
+**Max per-generator SD across 5 splits is 0.0179** (both config; 0.0243 for rgb). Frontier mean
+0.9549 over 5 splits vs 0.9601 on the single seed-42 split. **No phase-4 conclusion changes.** The
+single-split numbers in this file can be read as written.
+
+### Result 2 — the fusion correction holds up
+
+Probe 3 (in-domain) said +0.0096 with a worse floor; the frontier eval (single split) reversed it.
+Across **5 matched splits**: **+0.0185, winning 17/17 frontier generators, p=8.3e-06**. Largest
+gains still on the hardest targets (Sora2-t2v +0.043, Sora2-it2v +0.037, marey +0.036). The
+reversal is real, not a one-split artifact. **Ship `both`, not `rgb`.**
+
+### Result 3 — the deployment picture is much worse than AUC implies
+
+This is the finding that matters for shipping. AUC measures ranking; a service makes a decision.
+
+| generator | AUC | TPR@1% FPR | TPR@5% | TPR@10% |
+|---|---|---|---|---|
+| pika (Rapidata) | 0.9794 | 0.771 | 0.908 | 0.952 |
+| sora | 0.9753 | 0.748 | 0.904 | 0.941 |
+| veo31 | 0.9755 | 0.765 | 0.906 | 0.939 |
+| hunyuan | 0.9716 | 0.723 | 0.877 | 0.925 |
+| kling-v2.1-master | 0.9495 | 0.592 | 0.787 | 0.849 |
+| seedance-1-pro | 0.9472 | 0.542 | 0.781 | 0.863 |
+| Sora2-t2v | 0.9457 | 0.432 | 0.714 | 0.844 |
+| ray2 | 0.9354 | 0.570 | 0.716 | 0.805 |
+| Sora2-it2v | 0.9100 | 0.371 | 0.631 | 0.761 |
+| **Sora2-it2v-nowatermark** | **0.8614** | **0.260** | **0.491** | **0.629** |
+
+**At a 5% false-positive rate we catch 49% of unwatermarked Sora 2. At 1%, 26%.** Even accepting a
+generous 10% FPR, it is 63%. A 0.86 AUC sounds fine and is not, once turned into a verdict.
+
+The good generators are genuinely good — ~0.90 TPR at 5% FPR for Sora, Veo 3.1, Pika, Hunyuan,
+Mochi. The spread across generators at a *fixed* operating point is far wider than the AUC spread.
+
+### Result 4 — validation-chosen thresholds systematically overshoot
+
+| target FPR | realised on test |
+|---|---|
+| 1% | **1.68% ± 1.19%** |
+| 5% | **6.81% ± 1.73%** |
+| 10% | 10.92% ± 2.21% |
+
+At the tight end the realised rate is ~70% above target with a standard deviation larger than the
+target itself. The threshold *values* are also unstable: the 5%-FPR threshold ranged 0.497–0.782
+across the five splits. **Any shipped threshold needs a safety margin and should be re-derived on
+a large real validation set, not read off one split.**
+
+### Result 5 — calibration helps, and CORRECTS an overstatement in this file
+
+| method | ECE | Brier |
+|---|---|---|
+| raw | 0.0422 ± 0.0084 | 0.0537 |
+| Platt | 0.0236 ± 0.0033 | 0.0514 |
+| **isotonic** | **0.0220 ± 0.0088** | 0.0526 |
+
+Both methods roughly halve ECE. Brier barely moves, as expected — it is dominated by
+discrimination, not calibration.
+
+**Correction:** this file previously said the raw probabilities were "saturated and meaningless as
+confidence," inferred from `fit_frozen_model.py` reporting train accuracy 1.0000. That inference
+was wrong as stated. The 1.0000 belongs to the *deployable* artifact, which is fit on all 2389
+videos; a model fit on the train split alone has ECE 0.042 on held-out data, which is moderate, not
+meaningless. The honest claim is: **raw scores are usable but noticeably overconfident, and
+isotonic recalibration on validation roughly halves the error.** The artifact fit on everything is
+presumably worse, but that was never measured and should not be asserted.
+
+### What this means for shipping
+
+The binding constraint is no longer generalization — it is the operating point. Concretely:
+- Ship the `both` config with an **isotonic calibrator** fit on validation.
+- Pick the threshold from the TPR/FPR table above as a **product** decision, and state the realised
+  FPR overshoot (Result 4) rather than the target.
+- The per-generator disclosure should quote **TPR at the shipped FPR**, not AUC — the two tell very
+  different stories, and users experience the former.
+- Unwatermarked Sora 2 remains the honest worst case: roughly half of it gets through at a 5%
+  false-positive rate.
+
+## Does calibration TRANSFER out of distribution? Partly. (2026-08-04)
+
+`training/calibration_check.py` (new). The operating-point run measured ECE 0.0422 raw -> 0.0220
+isotonic, but **on our own 16 generators' test videos — an in-distribution number**. That is the
+exact mistake this phase exists to correct, so it needed the same out-of-distribution check
+everything else got. 5 splits, ~8 seconds on cached features.
+
+### Answer: calibration still helps out of distribution, but the residual error more than doubles
+
+Pooled, matched on **both** base rate and sample size (238 per class per group):
+
+| | ECE raw | ECE Platt | ECE isotonic |
+|---|---|---|---|
+| our 16 generators | 0.0422 ± 0.0084 | 0.0236 ± 0.0033 | **0.0220 ± 0.0088** |
+| **17 frontier generators** | 0.0768 ± 0.0065 | 0.0497 ± 0.0075 | **0.0522 ± 0.0069** |
+| difference | +0.0346 | +0.0261 | **+0.0302** |
+
+Two things are true at once and both matter:
+- **Calibration transfers partially.** Isotonic cuts frontier ECE 0.0768 -> 0.0522, a 32%
+  reduction. It is worth shipping; an in-distribution-fitted calibrator is not useless OOD.
+- **It does not transfer fully.** Frontier ECE after calibration (0.0522) is **2.4x** the
+  in-distribution figure (0.0220). A displayed confidence number would be meaningfully wrong on
+  exactly the videos we cannot predict.
+
+The in-distribution row reproduces `operating_point.py` exactly (0.0422/0.0236/0.0220) from
+independently written code — a useful consistency check on both.
+
+### The phase-4 trap, now quantified
+
+**Confidence when the model is WRONG** (isotonic, using the same `abs(p-0.5)*2` definition the live
+service shows a user at `inference/predict_video.py:215-230`):
+
+| | error rate | confidence when wrong |
+|---|---|---|
+| our 16 | 0.0657 | 0.5314 ± 0.0881 |
+| **frontier** | **0.1235** | **0.5958 ± 0.0356** |
+
+On frontier generators the model is wrong ~12% of the time and, when wrong, displays ~60%
+confidence. **That is precisely the failure that opened phase 4** — a Runway/Kling/Sora clip
+returning a false negative "at MEDIUM confidence." It was never a fluke; it is a stable, measurable
+property, and it survives calibration.
+
+Worst case, unwatermarked Sora 2: **error rate 0.2763, confidence when wrong 0.6766, ECE 0.1834.**
+Wrong more than a quarter of the time, and about two-thirds confident when it is.
+
+### Method note — a design flaw found and fixed mid-analysis
+
+The first version evaluated ECE **per generator**, balancing each generator's clips against an
+equal number of real videos. Base rate was controlled; **sample size was not.** Our generators have
+~15 test clips each (30 samples across 10 ECE bins ≈ 3 per bin, i.e. noise), while frontier
+generators have 73-160. The group means were therefore comparing *precision*, not calibration — and
+they produced a backwards result (frontier appearing better calibrated than ours after isotonic,
+and Platt appearing to make in-distribution calibration worse).
+
+The pooled comparison, matched on sample size too, reverses that cleanly. **Both are printed;
+quote the POOLED block.** The per-generator block is still useful for frontier generators, which
+are individually well-powered, and is where the Sora 2 numbers above come from.
+
+Generalisable lesson, and the second time this session a metric has been distorted by an
+uncontrolled nuisance variable (the first was dedupe-by-basename silently deleting the watermark
+control): **when comparing a metric between two groups, check that n is matched, not just the
+thing you meant to control.**
+
+### What this means for shipping — it settles the open design question
+
+The service should:
+- **Ship the isotonic calibrator.** A 32% ECE reduction out of distribution is real.
+- **Not display a fine-grained confidence percentage.** At frontier ECE 0.052 with 60% confidence
+  on its own mistakes, "87% sure" is not defensible. Coarse buckets, or no number at all.
+- **Quote per-generator TPR at the shipped FPR** in the disclosure, which is measured and honest,
+  rather than a confidence figure, which is not.
+- Treat the "performance on an unseen generator is not predictable from these numbers" statement as
+  **load-bearing rather than decorative** — it is now backed by a measured 2.4x calibration
+  degradation and a 60%-confident-when-wrong figure.
+
+## Dataset balance audit + a labelling bug found in sequence_manifest.json (2026-08-04)
+
+Prompted by the user asking whether the dataset is evenly represented. It is — at the video level,
+and now at the frame level too. It was badly *not* at the frame level under the old pipeline.
+
+| level | real | synthetic | % synthetic |
+|---|---|---|---|
+| videos (`splits/video_manifest.json`) | 1193 | 1200 | **50.1%** |
+| frames, `data/features/` (old strided pipeline) | 33,303 | 8,673 | **20.7%** |
+| frames, `data/features_seq/` (fixed 8/video, manifest labels) | 9,544 | 9,568 | **50.1%** |
+
+**The video level was always balanced by design; the frame level was 4:1 real** because
+`EVERY_N_FRAMES = 10` allocated frames proportional to clip length and real clips are far longer.
+That is the frame-count confound already logged below, and it is what finding 7 fixed —
+`features_seq` is balanced to within 24 frames out of ~19,000. Per generator: 75 each, except Veo
+at 71 (4 clips too short to supply 8 frames).
+
+### BUG (flagged, NOT fixed — no result is affected, but it is a live trap)
+
+`data/synthetic/deepaction_v1/Pexels/` contains **75 real stock clips** — the DeepAction dataset
+ships its own real class inside the synthetic tree. `preprocessing/extract_sequences.py:119`
+(`walk(video_dir, label)`) assigns the label from the *top-level directory*, so all 75 are recorded
+as **label 1 (synthetic)** in `data/features_seq/sequence_manifest.json`. The authoritative
+`splits/video_manifest.json` has them correct (label 0, generator "real").
+
+**Verified that no result is affected.** Every experiment joins on `load_manifest()` and takes the
+label from `splits/video_manifest.json`, never from the sequence manifest — checked across
+`temporal_residual_probe.py`, `transfer_matrix_experiment.py`, `frontier_eval.py`,
+`fit_frozen_model.py`, `operating_point.py`, `calibration_check.py`. Empirically confirmed: all
+75 Pexels clips land in `by_gen["real"]` and zero land in any synthetic generator bucket.
+
+**Why it still matters:** reading the label straight out of `sequence_manifest.json` is the obvious
+thing for the next person to do, and it would silently poison the real class with 75 mislabelled
+videos AND inflate the synthetic count to 1271. The visible symptom is that the sequence manifest
+reports 1119 real / 1271 synthetic where the truth is 1193 / 1196.
+
+Fix is one line plus regenerating the manifest (no frame re-extraction needed — the frames on disk
+are fine, only the recorded label is wrong). Left alone pending user go-ahead per the
+flag-don't-silently-fix rule.
 
 ## Frame-count confound: found, quantified, largely CLEARED — and Step C deferred (2026-08-01)
 
