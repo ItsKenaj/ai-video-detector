@@ -756,6 +756,106 @@ the learned fusion is the payoff — and that is now the single untested assumpt
 candidate rests on.** Concatenation alone is a ~1-point mean gain that makes the worst folds worse,
 which by this project's shipping criteria is not obviously a gain at all.
 
+## FRONTIER-GENERATOR EVALUATION — the question phase 4 was created to answer (2026-08-04)
+
+`training/frontier_eval.py` + `preprocessing/download_frontier_eval.py` (both new). 1786 clips
+across 17 generators none of which are in training: Sora, **Sora 2**, Kling 2.1, Veo 2/3/3.1,
+Wan 2.1, Hunyuan, Mochi 1, Luma Ray2, Seedance 1 Pro, Moonvalley Marey, Runway Gen-3 Alpha, Pika
+2.2. Sources: Rapidata arena repos (Apache-2.0) + Video_Reality_Test Sora2 folders (MIT).
+**Eval only — none of this may ever enter training.** Results in `results/frontier_eval/`.
+
+Scored against the 397 real videos held out by Step F's split. Note this fits its own model
+(`real_train` + all 16 generators) rather than loading `artifacts/frozen_swag_*`, which is fit on
+*all* videos including all real ones and would make the negative class in-sample.
+
+### Headline: the detector works on frontier generators. This is the best news of phase 4.
+
+| config | mean | median | min |
+|---|---|---|---|
+| rgb | 0.9401 | 0.9592 | 0.8477 |
+| **rgb + inter-frame diff** | **0.9601** | **0.9770** | **0.8586** |
+
+For scale: D1's worst fold was **0.5261** and 4/16 were below 0.75. Here the *worst of seventeen
+unseen frontier generators* is **0.8586**, and 14/17 are above 0.94.
+
+| generator | rgb | both | | generator | rgb | both |
+|---|---|---|---|---|---|---|
+| sora | 0.9829 | **0.9874** | | kling-v2.1-master | 0.9501 | 0.9556 |
+| pika (Rapidata) | 0.9738 | 0.9844 | | Sora2-t2v | 0.9035 | 0.9499 |
+| alpha (Gen-3) | 0.9624 | 0.9843 | | marey | 0.9191 | 0.9498 |
+| veo31 | 0.9649 | 0.9834 | | seedance-1-pro | 0.9098 | 0.9448 |
+| pika2.2 | 0.9648 | 0.9821 | | ray2 | 0.9219 | 0.9421 |
+| veo2 | 0.9645 | 0.9796 | | Sora2-it2v | 0.8727 | 0.9130 |
+| mochi-1 | 0.9688 | 0.9790 | | **Sora2-it2v-nowatermark** | **0.8477** | **0.8586** |
+| hunyuan | 0.9561 | 0.9786 | | wan2.1 | 0.9592 | 0.9770 |
+| veo3 | 0.9601 | 0.9717 | | | | |
+
+### CORRECTION: the fusion verdict reverses out of distribution
+
+Probe 3 measured concatenation at **+0.0096 with a *worse* floor** over our own 16 generators, and
+this file concluded that was "not obviously a gain at all" by shipping criteria. **On frontier
+generators that reverses completely: +0.0200, winning 17 of 17, p=3.7e-06, and the floor improves
+too** (0.8477 -> 0.8586). Biggest gains are on the hardest targets (Sora2-t2v +0.046,
+Sora2-it2v +0.040, seedance +0.035).
+
+So the temporal branch helps *more* the further out of distribution the target is — which is what
+the temporal-forensics literature claims and what probe 3's in-domain result made me doubt. **The
+fusion decision had to be made on frontier data; LOGO over our own generators pointed the wrong
+way.** Generalize the lesson: leave-one-generator-out over 16 similar open-source generators is a
+weaker proxy for "unseen frontier generator" than it looks.
+
+### Control 1 — Pika anchor: PASSES
+
+Rapidata ships no real videos, so frontier clips are scored against *our* Kinetics/Pexels real
+class; a high AUC could reflect source-corpus provenance rather than generation artifacts. Pika is
+in both sets, giving a direct measure:
+
+| | rgb | both |
+|---|---|---|
+| our Pika (held-out) | 0.9958 | 0.9983 |
+| Rapidata pika | 0.9738 | 0.9844 |
+| **provenance shift** | **-0.0220** | **-0.0138** |
+
+Small. Frontier numbers are interpretable. (Bounds the shift for one generator — evidence, not
+proof, for the other sixteen.)
+
+### Control 2 — bitrate baseline: the eval set IS confounded, but the model is not using it
+
+Bitrate alone separates several generators from our real class *better than the model does*:
+kling 0.9915 (model 0.9501), seedance 0.9783 (0.9098), marey 0.9728 (0.9191), Sora2-it2v 0.9523
+(0.8727). Taken alone that would invalidate those folds.
+
+**Three independent lines of evidence say the model is not reading compression anyway:**
+
+1. **Pearson r(bitrate-AUC, model-AUC) across 17 generators = 0.008, p=0.98.** If the model were
+   exploiting bitrate, generators where bitrate is more separable would score higher. There is no
+   relationship whatsoever.
+2. **Where bitrate is at chance, the model is still excellent:** hunyuan bitrate 0.5303 / model
+   0.9786; mochi-1 bitrate 0.5486 / model 0.9790. Those two folds cannot be explained by encoding.
+3. **A natural experiment inside one generator.** `Sora2-it2v` and `Sora2-it2v-wo-watermark` differ
+   in watermark *and* bitrate (4.29 vs 1.23 Mbps). Bitrate-AUC collapses 0.9523 -> 0.6695 (-28
+   points); the model drops only 0.9130 -> 0.8586 (**-5.4 points**). The model tracks something
+   that survives when the compression signal does not.
+
+**Confound-clean subset** (bitrate-AUC < 0.75), the most trustworthy numbers here: mochi-1 0.9790,
+hunyuan 0.9786, ray2 0.9421, Sora2-it2v-nowatermark 0.8586 — **mean 0.9346**.
+
+### Watermark control — the detector is NOT keying on watermarks
+
+Removing the Sora 2 watermark costs **-0.0544** AUC (0.9130 -> 0.8586). Non-trivial but small; the
+detector is reading generation traces, not the logo. Worth having tested — it was a live worry.
+
+### Caveats that qualify these numbers
+
+- **Single split, single seed.** Same gap as everything else frozen-feature-based.
+- **The real class is ours**, not the datasets'. Control 1 bounds this for Pika only.
+- **Sora 2 clips are narrow-domain ASMR/culinary footage** (Video_Reality_Test), not general video.
+- **caught@0.5 is much worse than AUC implies** — Sora2-it2v-nowatermark is 0.8586 AUC but only
+  **51.5%** caught at the default threshold. The 0.5 threshold has never been tuned
+  (`evaluate_videos.py:129`), and for deployment the operating point matters more than AUC.
+- The CRF-controlled re-run (transcode everything to a common bitrate) is still the clean way to
+  settle the contaminated generators; the three arguments above are strong but indirect.
+
 ## Frame-count confound: found, quantified, largely CLEARED — and Step C deferred (2026-08-01)
 
 **The confound is real in the metadata.** `preprocessing/run_preprocessing.py:7` sets
