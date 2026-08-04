@@ -149,14 +149,20 @@ def main():
     matrix = {}
 
     # --- the matrix proper: one fit per training generator, evaluated against every column ---
+    # 16 fits, not 256: the classifier depends only on the TRAINING generator, so each row's model
+    # is reused across all 16 columns. That is what makes the whole matrix a ~40s job.
     for a in gens:
         clf = fit(real_train + train[a], feats, manifest, args.C, balanced)
         row = {b: score_column(clf, test[b], real_test, feats, manifest) for b in gens}
         matrix[a] = row
+        # Exclude the diagonal from the row mean -- including it would mix "transfers to others"
+        # with "detects itself", and the diagonal is ~0.98 for everyone, swamping the signal.
         off = [v for b, v in row.items() if b != a]
         print(f"  train={a:24s} diag={row[a]:.4f}  row mean (excl diag)={np.mean(off):.4f}")
 
     # --- baselines: leave-one-out (realistic ceiling for unseen) and all-16 (in-distribution) ---
+    # These two anchor the matrix. Without them a cell of 0.83 has no scale: is that good? `logo`
+    # says what pooling every other generator achieves, `all` says what having seen B achieves.
     logo, all_row = {}, {}
     clf_all = fit(real_train + [v for g in gens for v in train[g]], feats, manifest, args.C, balanced)
     for b in gens:
@@ -166,6 +172,9 @@ def main():
         logo[b] = score_column(clf_b, test[b], real_test, feats, manifest)
 
     # --- summary ---
+    # Column mean = "how detectable is B from generators other than itself" (the diagnostic:
+    # a low column with a high diagonal means B is isolated, not hard). Row mean = "how far does
+    # training on A generalize outward". Both exclude the diagonal for the reason above.
     col_mean = {b: float(np.mean([matrix[a][b] for a in gens if a != b])) for b in gens}
     row_mean = {a: float(np.mean([matrix[a][b] for b in gens if b != a])) for a in gens}
     diag = {a: matrix[a][a] for a in gens}

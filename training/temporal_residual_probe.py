@@ -90,11 +90,20 @@ def build_inputs(seq_path, arm, alpha):
     imgs = [Image.open(f).convert("RGB") for f in frames_of(seq_path)]
     if arm == "seq_rgb":
         return imgs
+    # float32 before subtracting: uint8 arithmetic would wrap around on negative differences
+    # (250 - 5 = 245, but 5 - 250 = 11), silently turning "got darker" into "got much brighter".
     arrs = [np.asarray(im, dtype=np.float32) for im in imgs]
     out = []
     for a, b in zip(arrs, arrs[1:]):
+        # +128 re-centres so the sign survives: 128 = no change, >128 brighter, <128 darker.
+        # MPF-Net's literal Clamp(alpha*Diff, 0, 255) rectifies negatives to zero and throws away
+        # half the residual structure the decoder-Jacobian argument is actually about.
+        # alpha amplifies because the interesting differences are sub-perceptual -- without it,
+        # a 1-2 level change would quantise to the same JPEG bucket as no change at all.
         d = np.clip(alpha * (b - a) + 128.0, 0, 255).astype(np.uint8)
         out.append(Image.fromarray(d))
+    # N frames yield N-1 differences, which is why this arm cannot be concatenated per-frame with
+    # seq_rgb -- the fusion test in HANDOFF.md mean-pools to video level to get around that.
     return out
 
 
