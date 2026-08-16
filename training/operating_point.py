@@ -34,10 +34,11 @@ WHAT THIS DOES DIFFERENTLY FROM EVERY PRIOR SCRIPT:
 3. **Reports TPR at fixed FPR**, which is the question a deployer actually asks: "if I accept
    flagging 5% of real videos, what fraction of Sora 2 do I catch?" `caught@0.5` answers this only
    by accident, at whatever FPR 0.5 happens to land on.
-4. **Calibration.** The deployable model separates its training set perfectly, so raw
-   `predict_proba` outputs are saturated near 0/1 and are meaningless as confidence. Platt scaling
-   fit on validation gives numbers that can honestly be shown to a user, which is what the agreed
-   disclosure framing needs.
+4. **Calibration.** Raw `predict_proba` outputs are overconfident -- measured ECE 0.042 on held-out
+   in-distribution video. Platt and isotonic fit on validation roughly halve that, which is what the
+   agreed disclosure framing needs. (Note: a model fit on *all* data separates its training set
+   perfectly, but that is not the model measured here, and its calibration was never measured --
+   do not conflate the two.)
 
 No FPR level is baked in as "the" answer -- the full curve is reported at 1%, 5% and 10% so the
 product decision stays with the user.
@@ -87,7 +88,7 @@ def three_way_split(by_gen, seed, frac_val=0.2, frac_test=0.2):
 
 def vec(rgb, dif, k, config):
     v = rgb[k].mean(0)
-    # RGB first, diff second -- same ordering as fit_frozen_model and frontier_eval, which the
+    # RGB first, diff second -- same ordering as export_frozen_artifact and frontier_eval, which the
     # frontier cache slicing below depends on.
     return np.concatenate([v, dif[k].mean(0)]) if config == "both" else v
 

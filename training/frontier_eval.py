@@ -8,12 +8,11 @@ open-source and mostly older. This script asks it of the generators someone woul
 Sora, Sora 2, Kling 2.1, Veo 2/3/3.1, Wan 2.1, Hunyuan, Mochi 1, Luma Ray2, Seedance 1 Pro,
 Moonvalley Marey, Runway Gen-3 Alpha.
 
-WHY THIS FITS ITS OWN MODEL RATHER THAN LOADING artifacts/frozen_swag_*:
-`training/fit_frozen_model.py` fits on ALL 2389 videos including every real video, because that is
-the correct deployable model. Using it here would score our real class in-sample -- it separates
-the training set perfectly -- and every AUC would be inflated to near 1.0 by the real side alone.
-So this fits on (real_train + all 16 generators) using the same fixed split as Step F, and scores
-frontier clips against the 397 real videos the model never saw.
+WHY THIS FITS ITS OWN MODEL RATHER THAN LOADING artifacts/frozen_swag_v1:
+Loading a prebuilt artifact would couple this measurement to whatever split that artifact was built
+from. Fitting here on (real_train + all 16 generators) using the same fixed split as Step F keeps
+the frontier numbers directly comparable to the Step F and operating-point tables, and guarantees
+the 397 real videos used as the negative class were never seen by the model scoring them.
 
 TWO CONTROLS, BOTH LOAD-BEARING. Read them before reading any headline number.
 

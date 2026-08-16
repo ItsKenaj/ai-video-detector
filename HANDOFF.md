@@ -19,8 +19,8 @@ Veo 2/3/3.1, Wan 2.1, Hunyuan, Mochi 1, Ray2, Seedance, Marey, Gen-3 Alpha. 5 sp
 below 0.018. **But see finding 11: at a 5% false-positive rate, unwatermarked Sora 2 is caught only
 49% of the time. AUC is not the deployment metric.**
 
-**The twelve findings that matter, each measured not assumed** (1-5 frozen-encoder and coverage
-work; 6-8 Step F and probe 3, 2026-08-03; 9-12 frontier eval, operating point and calibration, 2026-08-04):
+**The thirteen findings that matter, each measured not assumed** (1-5 frozen-encoder and coverage
+work; 6-8 Step F and probe 3, 2026-08-03; 9-13 frontier eval, operating point, calibration and compression, 2026-08-04):
 
 1. **The generalization gap is a REPRESENTATION problem, not a missing temporal branch.** A
    logistic regression on frozen SWAG features beats the entire trained pipeline on *both* axes —
@@ -78,7 +78,7 @@ work; 6-8 Step F and probe 3, 2026-08-03; 9-12 frontier eval, operating point an
    **Ship the calibrator; do NOT display a fine-grained confidence percentage.**
 
 **Best model:** frozen ViT-SWAG + LR, 8 contiguous frames, **`both` config** (RGB ‖ inter-frame
-diff), with an isotonic calibrator. Persisted by `training/fit_frozen_model.py`; scorable on raw
+diff), with an isotonic calibrator. Persisted by `inference/export_frozen_artifact.py`; scorable on raw
 video via `inference/predict_video_frozen.py`.
 
 **Error bars now exist:** max per-generator SD over 5 splits is 0.0179. Every single-split number
@@ -90,11 +90,24 @@ this file's finding-9/10/11 + operating-point sections. The frontier-eval work *
 frontier commit specifically and then went to sleep, and the standing rule is that one approval
 does not carry to the next commit. Nothing is lost; it just needs a "yes."
 
-**Immediately runnable next steps:** (a) **re-export the serving artifact** — `web/backend` still
-loads `artifacts/resnet18_v1/`, a resnet18 whose cross-generator performance was never measured,
-while the pieces to replace it now exist; (b) **compression robustness** — transcode the eval set to
-common CRFs and re-measure, which also settles the bitrate-contaminated generators properly;
-(c) whether *learned* fusion beats concatenation, now the one untested assumption under He et al.
+13. **Compression breaks the THRESHOLD, not the model — and that blocks shipping as configured.**
+   Under re-encoding (the normal case for uploads) mean AUC falls only 3.7 pts (0.9338 → 0.8969)
+   but **mean TPR at the shipped threshold falls 40 pts (0.804 → 0.400)**, because compression
+   shifts the whole score distribution down and real-video FPR collapses 0.113 → 0.007. The
+   bitrate confound is separately **settled** — kling/seedance/marey all *improve* once a common
+   encoding profile removes it. Exception: **Sora 2 loses 12-21 AUC points**, so its frontier
+   numbers were partly an encoding artefact and the honest figures are 0.65-0.80.
+
+**The service runs the measured model.** `artifacts/frozen_swag_v1/` (frozen ViT-SWAG + LR, `both`
+config, isotonic calibrator, threshold 0.6229 at 5% target FPR) replaced `artifacts/resnet18_v1/` on
+2026-08-04, verified end-to-end in a browser. **But finding 13 means its threshold is only valid for
+unre-encoded input** — do not treat the service as ready until that is addressed.
+
+**Immediately runnable next steps:** (a) **re-derive the threshold and calibrator on transcoded
+data**, or make them adaptive to input encoding — this is now the top ship-blocker, and finding 13
+says it should recover most of the 40-point loss because ranking is preserved; (b) whether *learned*
+fusion beats concatenation, the one untested assumption under He et al.; (c) pick the shipped FPR
+deliberately — 5% is a documented default, not a decision.
 
 **Do not:** rank anything on in-distribution AUC alone (finding 3 is exactly that trap); quote the
 cross-generator *mean* without its range; or assume "trained on generator X" means "reliable on X"
@@ -108,6 +121,83 @@ predictable from these numbers** — Latte as the named example — rather than 
 **Key files:** `docs/EXPERIMENT_PLAN.md` (phase-4 plan), `docs/TEMPORAL_ARCHITECTURE_SURVEY.md`
 (literature + 3-phase plan), `docs/PIPELINE.md` (phases 1-2 bug log), `docs/PROVENANCE.md`
 (sources). Results JSONs are now tracked in git under `results/`.
+
+---
+
+## ORIENTATION FOR A NEW SESSION
+
+### The current model, end to end
+
+```
+raw .mp4
+  -> preprocessing/extract_sequences.py : plan_video() + extract_one()
+     8 contiguous frames at stride round(src_fps/8), random start (pinned to seed 42 at inference)
+  -> frozen ViT-B/16 SWAG (torchvision IMAGENET1K_SWAG_LINEAR_V1), no fine-tuning
+     branch A: the 8 RGB frames            -> mean-pool -> 768-d
+     branch B: 7 adjacent-frame diffs,     -> mean-pool -> 768-d
+               clamp(10*(f[t+1]-f[t])+128, 0, 255)
+  -> concatenate -> 1536-d -> logistic regression (class_weight="balanced")
+  -> isotonic calibrator (fit on validation) -> confidence BAND
+  -> threshold 0.6229 (chosen at 5% target FPR on real validation video) -> verdict
+```
+
+### Which script answers which question
+
+| question | script | runtime |
+|---|---|---|
+| build/refresh the 8-frame data | `preprocessing/extract_sequences.py` | ~15s (resumes) |
+| download the frontier eval set | `preprocessing/download_frontier_eval.py` | ~20 min |
+| which training generator helps which target | `training/transfer_matrix_experiment.py` | 40s |
+| do inter-frame residuals carry signal | `training/temporal_residual_probe.py` | ~15-25 min |
+| does it work on unseen frontier models | `training/frontier_eval.py` | ~60 min first run |
+| error bars + threshold + TPR@FPR | `training/operating_point.py` | 9s |
+| does calibration transfer OOD | `training/calibration_check.py` | 8s |
+| does it survive re-encoding | `training/compression_robustness.py` | ~21 min |
+| build the serving artifact | `inference/export_frozen_artifact.py` | ~10s |
+| score a raw video | `inference/predict_video_frozen.py` | ~2s/video |
+
+Anything reading `results/*/features_*.npz` runs in seconds; anything touching raw video takes
+minutes. **The feature caches are gitignored and are the expensive thing to rebuild** —
+`results/temporal_probe/*.npz` + `results/frontier_eval/features_frontier.npz`, 109MB total,
+roughly 1.5 hours of encoding. If they are missing, regenerate via `temporal_residual_probe.py`
+(run both `--arm seq_rgb` and `--arm seq_diff`) then `frontier_eval.py`.
+
+### Environment / operational
+
+- `source /Users/kkenajj/miniconda3/etc/profile.d/conda.sh && conda activate cs229` — **not** a venv.
+- Devices: `cuda > mps > cpu` everywhere. MPS works.
+- **Long backgrounded jobs get killed externally sometimes.** Run in the foreground and let the
+  Bash tool auto-background on timeout; those complete reliably.
+- The HF token in `~/.cache/huggingface/token` is **invalid** — downloads go out anonymous and get
+  429'd. `download_frontier_eval.py` retries with backoff at 2 workers, which works but is slow.
+  `hf auth login` would fix it.
+- Disk: ~183GB free. `data/features/` 39GB (old strided pipeline; still the source of the
+  `results/frozen_probe/` caches), `data/features_seq/` 2.5GB, `data/eval_frontier/` **15GB**
+  — 7.5GB of downloaded originals under `raw/` plus a 7.5GB organised *copy* under `videos/`.
+  Deleting `raw/` is safe once `videos/` is built (re-running `--organize-only` would need it back).
+
+### What is genuinely open
+
+1. **Re-derive threshold + calibrator on transcoded data** (finding 13). Top ship-blocker.
+   Ranking survives compression, so this should recover most of the 40-point TPR loss.
+2. **Pick the shipped FPR deliberately.** 5% is a documented default, not a decision.
+3. **Learned fusion vs concatenation** — the one untested assumption under the He et al. candidate.
+   Our concatenation result reproduced their +0.96 exactly; their remaining +2.9 comes from
+   channel-attention fusion, which nobody here has tried.
+4. **Merge `experiment-plan` into `main`?** Never decided. `main` is 11 commits behind and still
+   describes the old 5-channel model as shipped.
+5. Sora 2 is the honest worst case and got worse: 0.65-0.80 AUC re-encoded, and its original
+   frontier numbers were partly an encoding artefact.
+
+### Traps that have already bitten, do not re-learn them
+
+- `sequence_manifest.json` labels are now correct, but **`splits/video_manifest.json` is the source
+  of truth** for labels; `data/synthetic/deepaction_v1/Pexels/` holds 75 *real* clips.
+- `data/eval_frontier/` is **EVAL ONLY**. Training on it destroys the only frontier measurement.
+- Rapidata repos overlap and need basename dedupe; `Video_Reality_Test` repeats basenames *across*
+  folders and must NOT be deduped that way (it silently deleted the watermark control once).
+- Frontier eval must fit its own model — the deployable artifact is fit on data that includes the
+  real videos you would score against.
 
 ---
 
@@ -1075,7 +1165,7 @@ That is the frame-count confound already logged below, and it is what finding 7 
 `features_seq` is balanced to within 24 frames out of ~19,000. Per generator: 75 each, except Veo
 at 71 (4 clips too short to supply 8 frames).
 
-### BUG (flagged, NOT fixed — no result is affected, but it is a live trap)
+### BUG — FIXED 2026-08-04 (no result was affected; it was a live trap for the next reader)
 
 `data/synthetic/deepaction_v1/Pexels/` contains **75 real stock clips** — the DeepAction dataset
 ships its own real class inside the synthetic tree. `preprocessing/extract_sequences.py:119`
@@ -1086,7 +1176,7 @@ as **label 1 (synthetic)** in `data/features_seq/sequence_manifest.json`. The au
 **Verified that no result is affected.** Every experiment joins on `load_manifest()` and takes the
 label from `splits/video_manifest.json`, never from the sequence manifest — checked across
 `temporal_residual_probe.py`, `transfer_matrix_experiment.py`, `frontier_eval.py`,
-`fit_frozen_model.py`, `operating_point.py`, `calibration_check.py`. Empirically confirmed: all
+`export_frozen_artifact.py`, `operating_point.py`, `calibration_check.py`. Empirically confirmed: all
 75 Pexels clips land in `by_gen["real"]` and zero land in any synthetic generator bucket.
 
 **Why it still matters:** reading the label straight out of `sequence_manifest.json` is the obvious
@@ -1094,9 +1184,158 @@ thing for the next person to do, and it would silently poison the real class wit
 videos AND inflate the synthetic count to 1271. The visible symptom is that the sequence manifest
 reports 1119 real / 1271 synthetic where the truth is 1193 / 1196.
 
-Fix is one line plus regenerating the manifest (no frame re-extraction needed — the frames on disk
-are fine, only the recorded label is wrong). Left alone pending user go-ahead per the
-flag-don't-silently-fix rule.
+**The fix (applied).** `extract_sequences.py` now has `load_true_labels()`, which reads
+`splits/video_manifest.json` and uses it as the source of truth, falling back to the directory only
+when a video is absent from it. That is robust to *any* future directory/label mismatch rather than
+special-casing Pexels, and the run prints a `relabelled from manifest: N` line so a recurrence is
+visible rather than silent. The output *path* still follows the directory tree, so existing frames
+stay valid.
+
+Two things handled while fixing it:
+- **The resume path used to skip completed videos entirely**, which would have left the old wrong
+  entries in the manifest — exactly the case being repaired. It now re-records metadata on resume.
+- **Resumed entries carry their original `start` offset forward** from the previous manifest rather
+  than drawing a fresh one. A new random offset would describe frames that are not the ones on
+  disk, silently breaking the reproducibility guarantee the manifest exists to provide. Verified:
+  2390/2390 offsets preserved, 0 lost.
+
+**Verified after the fix:** 0 label disagreements (was 75); sequence manifest now reports real 1194
+/ synthetic 1200 (the extra 1 is `data/features_seq/frames/real/sample`, a stray clip absent from
+the authoritative manifest, which correctly falls back to its directory label). Re-ran
+`operating_point.py`: frontier mean 0.9549, min 0.8614, ECE 0.0422/0.0236/0.0220 — **identical to
+before the fix**, confirming empirically that no result ever depended on the bad labels.
+
+## SERVING RE-EXPORT — the web service now runs the measured model (2026-08-04)
+
+`inference/export_frozen_artifact.py` (new) builds `artifacts/frozen_swag_v1/`;
+`web/backend/app/main.py` and `web/frontend/index.html` updated to use it.
+
+**What was wrong:** the service loaded `artifacts/resnet18_v1/` — a **resnet18 whose
+cross-generator performance was never measured at all** (D1's 0.8615 was efficientnet_b0). Its
+headline 0.9551 was in-distribution. It also thresholded at a hardcoded 0.5 and displayed
+`abs(score-0.5)*2` as "confidence".
+
+**What ships now:** frozen ViT-SWAG + LR, `both` config (RGB ‖ inter-frame diff), 8 contiguous
+frames — measured on 17 unseen frontier generators — plus **an isotonic calibrator and a tuned
+threshold**, which the old artifact had no concept of.
+
+| property | value |
+|---|---|
+| threshold | 0.6229 (chosen at a **5% target FPR** on real validation video) |
+| realised FPR on held-out real video | **6.72%** (the overshoot documented above) |
+| frontier detection at that threshold | mean **0.819**, min **0.546** (unwatermarked Sora 2) |
+| calibrator | isotonic, fit on validation, stored as interpolation knots |
+
+**Three deliberate design decisions, each documented in the module docstring:**
+
+1. **The model is fit on TRAIN only, not on all data.** Fitting on everything maximises data but
+   leaves the calibrator and threshold nowhere to live, and a calibrator fit on in-sample scores is
+   worse than none (the model separates its own training set perfectly). Keeping train/val/test
+   distinct means the manifest's numbers are the *measured* ones, not optimistic re-estimates.
+2. **No pickles.** Coefficients in npz; the isotonic fit stored as its interpolation knots and
+   reloaded with `np.interp`. No sklearn import at serving time, no version coupling.
+3. **The UI shows a confidence BAND (high/moderate/low), not a percentage.** Calibration error
+   roughly doubles out of distribution and the model is ~60% confident when wrong there, so a
+   precise-looking number would overstate what is known. The raw probability is still in the API
+   response for anyone who needs it; the UI deliberately does not print it.
+
+**New `GET /api/performance` endpoint** returns the full per-generator table split by
+seen/unseen, because the agreed disclosure is a *table*, not a number — the aggregate blends
+near-perfect and near-coin-flip behaviour into a figure describing neither.
+
+**Verified end-to-end in a real browser** (uvicorn + static frontend, drag-drop upload):
+unwatermarked Sora 2 → "Likely AI-generated", confidence *moderate*; a Kinetics real clip →
+"Likely real", confidence *high*. Both render the four measured limitations beneath the verdict.
+
+**Consistency check that matters:** the raw-video path reproduces the cached-feature path
+**exactly** — max |difference| = 0.0 over 20 Sora clips, with 17/20 flagged against the measured
+0.900 TPR. So `predict_video_frozen.py` and the offline evaluation cannot silently diverge.
+
+**`--target-fpr` is exposed as a flag, defaulting to 5%, and is a PRODUCT decision not a technical
+one.** Falsely flagging real video is the more damaging error, arguing for lower; but at 1% the
+detector catches only ~26% of unwatermarked Sora 2. Left visible and reversible rather than baked in.
+
+**Not done here:** `inference/export_artifact.py` and `artifacts/resnet18_v1/` are untouched, and
+`inference/predict_video.py` (the 5-channel CLI path) still exists and still works. Nothing was
+deleted — the old path is simply no longer what the service loads.
+
+## COMPRESSION ROBUSTNESS — bitrate confound settled, but the THRESHOLD does not survive (2026-08-04)
+
+`training/compression_robustness.py` (new). 40 clips per frontier generator + 150 real test videos,
+transcoded to a common profile (H.264, 360p, fixed CRF) at two levels, then re-scored. 21 minutes.
+Results in `results/compression/`.
+
+### Good news 1 — the bitrate confound is SETTLED, and the model is exonerated
+
+Transcoding everything to one profile removes bitrate as an information channel by construction:
+**mean bitrate-AUC 0.8182 -> 0.5551 (CRF28) -> 0.5275 (CRF38).**
+
+The three generators the frontier eval flagged as bitrate-contaminated **get BETTER** once the
+confound is gone:
+
+| generator | AUC orig -> CRF28 | bitrate-AUC orig -> CRF28 |
+|---|---|---|
+| kling-v2.1-master | 0.9152 -> **0.9488** (+0.034) | 0.979 -> 0.606 |
+| seedance-1-pro | 0.8835 -> **0.9023** (+0.019) | 0.963 -> 0.674 |
+| marey | 0.9333 -> **0.9620** (+0.029) | 0.957 -> 0.562 |
+
+The three indirect arguments made when this was first flagged (r=0.008; chance-bitrate generators
+still at 0.979; the watermark pair) are now directly confirmed. **The model was never reading
+compression on those generators** — if anything the encoding differences were *hurting* it.
+
+### Good news 2 — RANKING survives compression
+
+Mean AUC **0.9338 -> 0.9012 -> 0.8969**. A 3.7-point loss across a brutal CRF-38 re-encode, and
+essentially flat between CRF 28 and 38. The representation is robust.
+
+### THE PROBLEM — the fixed threshold does NOT survive compression
+
+| arm | mean AUC | **mean TPR @ threshold** | real-video FPR |
+|---|---|---|---|
+| original | 0.9338 | **0.804** | 0.1133 |
+| CRF 28 | 0.9012 | **0.629** | 0.0800 |
+| CRF 38 | 0.8969 | **0.400** | 0.0067 |
+
+**AUC falls 3.7 points while TPR at the shipped threshold falls 40 points.** Those are not the same
+quantity and the gap is the whole finding: compression shifts the entire score distribution
+*downward*, so a threshold chosen on uncompressed validation video becomes far too strict. The
+real-video FPR collapsing 0.113 -> 0.007 is the same effect seen from the other side — the model is
+not becoming more accurate, it is becoming uniformly less willing to say "AI".
+
+Per-generator TPR at CRF 38: Sora2-it2v **0.000**, Sora2-it2v-nowatermark 0.025, Sora2-t2v 0.050,
+pika 0.300. Even wan2.1, the best, drops 0.950 -> 0.700.
+
+**This matters because re-encoding is the NORMAL case for a web service**, not an edge case —
+uploads are transcoded by the platform they came from, by the browser, and by us. The honest
+expectation for real traffic is closer to the CRF-28 column than the original one.
+
+**It is fixable, and the diagnosis points at the fix:** the threshold (and calibrator) must be
+derived on data matching deployment encoding, or made adaptive to the input's encoding. Because
+ranking is preserved, a per-encoding threshold recovers most of the loss — this is a calibration
+problem, not a representation problem.
+
+### The one place ranking genuinely degrades: Sora 2
+
+| generator | AUC orig | CRF28 | CRF38 | bitrate-AUC orig -> CRF38 |
+|---|---|---|---|---|
+| Sora2-it2v | 0.8597 | **0.6493** | 0.6508 | 0.923 -> **0.142** |
+| Sora2-t2v | 0.9162 | 0.7987 | 0.7773 | 0.919 -> 0.118 |
+| Sora2-it2v-nowatermark | 0.7938 | 0.6653 | 0.6583 | 0.636 -> 0.143 |
+
+Unlike every other generator, the Sora 2 folders lose 12-21 AUC points. Their bitrate-AUC drops
+*below* 0.5 after transcoding (0.14 — i.e. transcoded Sora 2 ends up at lower bitrate than
+transcoded real video), which says the original Sora 2 separation was substantially an encoding
+artefact. **The frontier eval's Sora 2 numbers were partly inflated; the re-encoded figures
+(0.65-0.80) are the honest ones.** Sora 2 was already the worst case and it is worse than recorded.
+
+### Caveats
+
+- 40 clips per generator and 150 real (vs 238 in the operating-point runs), so per-generator AUC is
+  coarser; the `original` arm's real FPR of 0.1133 differs from the artifact's measured 6.72% purely
+  from that subsampling.
+- One transcode profile family (H.264 / 360p). Real uploads vary in codec, resolution and container;
+  VP9/AV1 were not tested.
+- Single seed for clip selection.
 
 ## Frame-count confound: found, quantified, largely CLEARED — and Step C deferred (2026-08-01)
 
