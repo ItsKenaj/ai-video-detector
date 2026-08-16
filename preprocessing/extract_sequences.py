@@ -123,6 +123,31 @@ def walk(video_dir, label):
                 yield Path(root) / f, label, os.path.relpath(root, video_dir), Path(f).stem
 
 
+def load_true_labels():
+    """Authoritative label per video, keyed by the extracted-frame directory.
+
+    The directory tree is NOT a reliable label source: `data/synthetic/deepaction_v1/Pexels/`
+    holds 75 *real* stock clips, because the DeepAction dataset ships its own real class inside
+    the synthetic tree. Deriving the label from the top-level folder (as this script originally
+    did) silently recorded all 75 as synthetic, reporting 1119 real / 1271 synthetic where the
+    truth is 1193 / 1196.
+
+    `splits/video_manifest.json` has them right, so use it as the source of truth and treat the
+    directory only as a fallback. Keys there are `data/features/frames/...`; this script writes
+    `data/features_seq/frames/...`, so the two differ by one path component.
+
+    No result was ever affected -- every training/eval script joins on the video manifest rather
+    than on this script's output -- but the sequence manifest is the obvious thing to read a label
+    from, so it must not lie.
+    """
+    path = Path("splits/video_manifest.json")
+    if not path.exists():
+        print("  WARNING: splits/video_manifest.json missing; falling back to directory labels")
+        return {}
+    return {d["video_id"].replace("data/features/", "data/features_seq/"): d["label"]
+            for d in json.loads(path.read_text())}
+
+
 def main():
     ap = argparse.ArgumentParser(description="Micro-sequential frame extraction")
     ap.add_argument("--seq-len", type=int, default=SEQ_LEN)
@@ -136,6 +161,12 @@ def main():
     out_root = Path(OUT_ROOT)
     index, skipped = {}, []
     counts = {"real": 0, "synthetic": 0}
+    true_labels = load_true_labels()
+    relabelled = 0          # count of videos whose directory disagrees with the manifest
+    # Previous manifest, if any -- read so a resumed run can preserve each video's original random
+    # start offset instead of inventing a new one that does not match the frames on disk.
+    prev_path = out_root / "sequence_manifest.json"
+    old_index = json.loads(prev_path.read_text())["videos"] if prev_path.exists() else {}
 
     sources = []
     if os.path.exists(REAL_VIDEOS_DIR):
@@ -149,18 +180,40 @@ def main():
             if plan is None:
                 skipped.append(str(path))
                 continue
-            counts[lab] += 1
+            out_dir = out_root / "frames" / lab / rel / stem
+
+            # Label from the manifest, not from `lab` (the directory). See load_true_labels().
+            # The output PATH still follows the directory tree so existing frames stay valid and
+            # the resume check below keeps working -- only the recorded label is corrected.
+            dir_label = 0 if lab == "real" else 1
+            true_label = true_labels.get(str(out_dir), dir_label)
+            if true_label != dir_label:
+                relabelled += 1
+            counts["real" if true_label == 0 else "synthetic"] += 1
+
             if args.dry_run:
                 continue
-            out_dir = out_root / "frames" / lab / rel / stem
             if out_dir.is_dir() and len(list(out_dir.glob("frame_*.jpg"))) == args.seq_len:
-                continue                                   # resume: already complete
+                # Resume: frames already extracted. Still record metadata, because a re-run may be
+                # happening precisely to correct the manifest (as it was for the Pexels mislabel),
+                # and skipping outright would leave the old wrong entry in place.
+                #
+                # Carry `start` forward from the previous manifest rather than recomputing it: the
+                # frames on disk were written at that offset, so a fresh random draw would record
+                # an offset that does not describe the actual files, silently breaking the
+                # reproducibility guarantee this manifest exists to provide.
+                prev = old_index.get(str(out_dir), {})
+                index[str(out_dir)] = {"start": prev.get("start"), "stride": plan["stride"],
+                                       "fps": plan["fps"], "total_frames": plan["total"],
+                                       "seq_len": args.seq_len, "label": true_label,
+                                       "source_video": str(path), "resumed": True}
+                continue
             meta = extract_one(path, out_dir, plan, args.seq_len, rng)
             if meta is None:
                 skipped.append(str(path))
-                counts[lab] -= 1
+                counts["real" if true_label == 0 else "synthetic"] -= 1
                 continue
-            meta.update({"label": 0 if lab == "real" else 1, "source_video": str(path)})
+            meta.update({"label": true_label, "source_video": str(path)})
             index[str(out_dir)] = meta
             if len(index) % 200 == 0:
                 print(f"  ...{len(index)} videos extracted")
@@ -169,6 +222,9 @@ def main():
     print(f"\nseq_len={args.seq_len} target_fps={args.target_fps}")
     print(f"  usable : {total_ok}  (real {counts['real']}, synthetic {counts['synthetic']})")
     print(f"  skipped: {len(skipped)}  (too short to supply {args.seq_len} frames)")
+    if relabelled:
+        print(f"  relabelled from manifest: {relabelled} "
+              f"(videos whose directory disagrees with splits/video_manifest.json)")
 
     if not args.dry_run:
         out_root.mkdir(parents=True, exist_ok=True)

@@ -16,14 +16,15 @@ extracted from JPEGs written by exactly that code, so keeping frames in memory w
 encoder subtly different pixels (no JPEG quantisation) than it was fit on. Same reason the stride /
 target-fps / seq-len defaults are read from the artifact manifest instead of being hardcoded here.
 
-Scores are `predict_proba`, but note the fitted model separates the training set perfectly, so
-those probabilities are saturated near 0 and 1 and are NOT calibrated confidence. Use the score for
-ranking and thresholding; do not show it to a user as a confidence percentage. (This is the same
-trap `inference/predict_video.py:215-230` already falls into with `abs(score-0.5)*2`.)
+Raw `predict_proba` outputs are overconfident (measured ECE 0.042 in-distribution, 0.077 on unseen
+generators). A serving artifact therefore ships an isotonic calibrator, applied here, which roughly
+halves that. Even so the calibrated probability is reported as a coarse BAND rather than a
+percentage -- see `confidence_band()` for why. Do not show the raw score to a user as confidence;
+that is the trap `inference/predict_video.py:215-230` falls into with `abs(score-0.5)*2`.
 
 Usage:
     python -m inference.predict_video_frozen video.mp4
-    python -m inference.predict_video_frozen --artifact artifacts/frozen_swag_both clips/*.mp4
+    python -m inference.predict_video_frozen --artifact artifacts/frozen_swag_v1 clips/*.mp4
     python -m inference.predict_video_frozen --dir some/folder --json out.json
 """
 
@@ -41,6 +42,18 @@ from preprocessing.extract_sequences import plan_video, extract_one
 from training.frozen_encoder_probe import build_encoder, DEVICE
 
 
+def confidence_band(p):
+    """Coarse band, deliberately NOT a percentage.
+
+    Calibration was measured at ECE 0.022 in-distribution but 0.052 on unseen generators, and when
+    the model is wrong on a frontier generator it is still ~60% confident. Displaying "87% sure"
+    would imply a precision the model does not have on exactly the videos users care about. Three
+    bands degrade gracefully under that much calibration error; a percentage does not.
+    """
+    c = max(p, 1.0 - p)          # confidence in whichever verdict was reached
+    return "high" if c >= 0.90 else "moderate" if c >= 0.70 else "low"
+
+
 class FrozenDetector:
     def __init__(self, artifact_dir):
         self.dir = Path(artifact_dir)
@@ -51,7 +64,26 @@ class FrozenDetector:
         self.seq_len = self.manifest["seq_len"]
         self.target_fps = self.manifest["target_fps"]
         self.alpha = self.manifest.get("diff_alpha") or 10.0
+        # Threshold defaults to 0.5 only for artifacts that predate threshold selection. Anything
+        # built by export_frozen_artifact always carries an explicitly chosen one.
+        self.threshold = float(self.manifest.get("threshold", 0.5))
+        # Isotonic calibrator stored as interpolation knots rather than a pickle -- no sklearn
+        # import at serving time and no version coupling to whatever fitted it.
+        cal = self.dir / "calibrator.npz"
+        if cal.exists():
+            c = np.load(cal)
+            self.cal_x, self.cal_y = c["x"], c["y"]
+        else:
+            self.cal_x = self.cal_y = None
         self.encoder, self.tf, _ = build_encoder(self.manifest["encoder"])
+
+    def calibrate(self, raw):
+        """Map a raw score to a calibrated probability. Identity if no calibrator is present."""
+        if self.cal_x is None:
+            return raw
+        # np.interp reproduces sklearn's isotonic prediction: piecewise-linear between knots,
+        # clamped outside their range (matching out_of_bounds="clip" at fit time).
+        return float(np.interp(raw, self.cal_x, self.cal_y))
 
     def _encode(self, imgs):
         batch = torch.stack([self.tf(im) for im in imgs])
@@ -94,8 +126,17 @@ class FrozenDetector:
             # estimator -- keeps the artifact a plain npz with no pickle and no version coupling to
             # whatever sklearn built it. Verified to match predict_proba to 0.0 absolute difference.
             logit = float(x @ self.coef[0] + self.intercept[0])
-            return 1.0 / (1.0 + np.exp(-logit)), {"fps": meta["fps"], "stride": meta["stride"],
-                                                  "total_frames": meta["total_frames"]}
+            raw = 1.0 / (1.0 + np.exp(-logit))
+            # Decide on the RAW score against the tuned threshold, and report the CALIBRATED
+            # probability. Isotonic is monotonic, so thresholding either one gives the same verdict;
+            # doing it this way keeps the threshold in the units it was chosen in.
+            calibrated = self.calibrate(raw)
+            return raw, {"raw_score": raw, "calibrated_probability": calibrated,
+                         "is_ai": bool(raw > self.threshold),
+                         "confidence_band": confidence_band(calibrated),
+                         "threshold": self.threshold,
+                         "fps": meta["fps"], "stride": meta["stride"],
+                         "total_frames": meta["total_frames"]}
         finally:
             # Always clean up: a long batch run would otherwise leave one temp dir per video.
             shutil.rmtree(tmp, ignore_errors=True)
@@ -104,7 +145,7 @@ class FrozenDetector:
 def main():
     ap = argparse.ArgumentParser(description="Score videos with a frozen-encoder detector")
     ap.add_argument("videos", nargs="*", help="video files")
-    ap.add_argument("--artifact", default="artifacts/frozen_swag_rgb")
+    ap.add_argument("--artifact", default="artifacts/frozen_swag_v1")
     ap.add_argument("--dir", help="score every .mp4 under this directory instead")
     ap.add_argument("--json", help="write per-video results here")
     args = ap.parse_args()
@@ -117,18 +158,23 @@ def main():
 
     det = FrozenDetector(args.artifact)
     print(f"artifact={args.artifact}  encoder={det.manifest['encoder']}  config={det.config}")
-    print(f"expected cross-generator AUC on TRAINED generators: "
-          f"{det.manifest['cross_generator_logo']}\n")
+    print(f"threshold={det.threshold:.4f}  calibrator={'isotonic' if det.cal_x is not None else 'none'}")
+    if "summary" in det.manifest:
+        s = det.manifest["summary"]
+        print(f"measured on {s['frontier_generators_evaluated']} UNSEEN frontier generators: "
+              f"detection {s['frontier_tpr_min']:.0%}-{s['frontier_tpr_mean']:.0%} (min-mean)\n")
 
     out = {}
     for p in paths:
         score, info = det.score_video(p)
         if score is None:
-            print(f"  {p.name:50s} SKIPPED ({info})")
+            print(f"  {p.name:46s} SKIPPED ({info})")
             out[str(p)] = {"score": None, "reason": info}
         else:
-            print(f"  {p.name:50s} score={score:.4f}  {'AI' if score > 0.5 else 'REAL'}")
-            out[str(p)] = {"score": score, **info}
+            verdict = "AI-generated" if info["is_ai"] else "real"
+            print(f"  {p.name:46s} {verdict:13s} p={info['calibrated_probability']:.3f}  "
+                  f"confidence={info['confidence_band']}")
+            out[str(p)] = info
 
     if args.json:
         Path(args.json).write_text(json.dumps(out, indent=2))

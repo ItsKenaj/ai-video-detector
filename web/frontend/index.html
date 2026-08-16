@@ -44,12 +44,19 @@
   #result.synthetic { background: #fdecea; border: 1px solid #f5b5ac; }
   #result h2 { margin: 0 0 0.4rem 0; font-size: 1.3rem; }
   #result .meta { color: #444; font-size: 0.92rem; line-height: 1.5; }
+  /* The caveat block is now a list of measured limitations rather than one italic line, so it
+     needs to stay readable rather than shrink into decoration — this is the disclosure. */
   #result .caveat {
-    margin-top: 0.75rem;
-    font-size: 0.85rem;
-    color: #666;
-    font-style: italic;
+    margin-top: 0.9rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid rgba(0,0,0,0.12);
+    font-size: 0.83rem;
+    color: #555;
+    line-height: 1.45;
   }
+  #result .caveat strong { display: block; margin-bottom: 0.35rem; color: #333; }
+  #result .caveat ul { margin: 0; padding-left: 1.1rem; }
+  #result .caveat li { margin-bottom: 0.35rem; }
   #error { color: #c0392b; margin-top: 1rem; display: none; }
 </style>
 </head>
@@ -128,17 +135,25 @@
     });
 
     function renderResult(data) {
-      const isSynthetic = data.classification === "SYNTHETIC";
+      const isSynthetic = data.classification === "AI-generated";
       resultEl.className = isSynthetic ? "synthetic" : "real";
+      // Show the confidence BAND, never a percentage. Calibration error roughly doubles on
+      // generators the model has not seen, and when it is wrong on one it is still ~60%
+      // confident — so "87.3% sure" would imply a precision the model does not have on
+      // exactly the videos a user is most likely to upload. The raw probability is available
+      // in the API response for anyone who needs it; the UI deliberately does not print it.
+      const caveats = Array.isArray(data.caveat) ? data.caveat : [data.caveat];
       resultEl.innerHTML = `
         <h2>${isSynthetic ? "Likely AI-generated" : "Likely real"}</h2>
         <div class="meta">
-          Synthetic score: ${(data.score * 100).toFixed(1)}%<br>
-          Confidence: ${data.confidence.label} (${(data.confidence.score * 100).toFixed(1)}%)<br>
+          Confidence: ${data.confidence_band}<br>
           Frames analyzed: ${data.frames_analyzed} / ${data.total_video_frames}<br>
           Model: ${data.model}
         </div>
-        <div class="caveat">${data.caveat}</div>
+        <div class="caveat">
+          <strong>What this does and does not tell you</strong>
+          <ul>${caveats.map(c => `<li>${c}</li>`).join("")}</ul>
+        </div>
       `;
       resultEl.style.display = "block";
     }
