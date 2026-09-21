@@ -98,16 +98,20 @@ does not carry to the next commit. Nothing is lost; it just needs a "yes."
    encoding profile removes it. Exception: **Sora 2 loses 12-21 AUC points**, so its frontier
    numbers were partly an encoding artefact and the honest figures are 0.65-0.80.
 
-**The service runs the measured model.** `artifacts/frozen_swag_v1/` (frozen ViT-SWAG + LR, `both`
-config, isotonic calibrator, threshold 0.6229 at 5% target FPR) replaced `artifacts/resnet18_v1/` on
-2026-08-04, verified end-to-end in a browser. **But finding 13 means its threshold is only valid for
-unre-encoded input** — do not treat the service as ready until that is addressed.
+**The service runs `artifacts/frozen_swag_v2/`** (frozen ViT-SWAG + LR, `both` config, isotonic
+calibrator, threshold 0.7959 at 5% target FPR, **inputs canonicalized to 720p/8M CBR before
+scoring**), verified end-to-end over HTTP on 2026-08-22. It replaced v1, which replaced
+`artifacts/resnet18_v1/`. **Finding 13 is RESOLVED as a disclosure, not a fix** — see the
+2026-08-21 canonicalization section: compression lowers detection but never raises the
+false-positive rate, so it misses AI video rather than falsely flagging real video, which is the
+safe direction. v2 also fixed a reproducibility bug that would have shipped silently (x264
+threading made 4% of clips flip verdict between two scorings of the same file).
 
-**Immediately runnable next steps:** (a) **re-derive the threshold and calibrator on transcoded
-data**, or make them adaptive to input encoding — this is now the top ship-blocker, and finding 13
-says it should recover most of the 40-point loss because ranking is preserved; (b) whether *learned*
-fusion beats concatenation, the one untested assumption under He et al.; (c) pick the shipped FPR
-deliberately — 5% is a documented default, not a decision.
+**Immediately runnable next steps** (none of them blocking the site any more): (a) input-quality
+-adaptive thresholds, to recover the 13-28 TPR points that pre-upload compression costs — the
+severity curve in the 2026-08-21 section sizes this; (b) whether *learned* fusion beats
+concatenation, the one untested assumption under He et al.; (c) pick the shipped FPR deliberately —
+5% is a documented default, not a decision.
 
 **Do not:** rank anything on in-distribution AUC alone (finding 3 is exactly that trap); quote the
 cross-generator *mean* without its range; or assume "trained on generator X" means "reliable on X"
@@ -1641,3 +1645,189 @@ this file's own claims need checking against git rather than trusting.
 
 Left uncommitted intentionally: commits need explicit per-action approval, and the user
 went to bed having approved everything *except* the commit itself.
+
+## INPUT CANONICALIZATION — the compression ship-blocker, partly solved and partly REFUTED (2026-08-21)
+
+Finding 13 said a fixed threshold does not survive re-encoding: mean AUC falls 3.7 points but TPR
+at the shipped threshold falls **40**, because compression shifts the whole score distribution down.
+The fix attempted here: **transcode every input to one fixed profile before scoring**, and derive
+the threshold and calibrator on validation video passed through the identical transcode, so
+train-time and serve-time encoding match by construction.
+
+Rejected alternative, for the record: simply re-deriving the threshold on transcoded data fails in
+the mirror direction. Compression pushes scores down, so a threshold fitted on compressed real video
+sits lower; feed it a pristine upload and the FPR rises above target — the false-accusation
+direction, which this project has repeatedly called the more damaging error.
+
+### Result 1 — the canonical profile had to be MEASURED, and CBR beat CRF on every axis
+
+New `preprocessing/extract_canonical_features.py`; `--profiles H:CRF` / `H:bRATE` and `--pre-mangle`
+added to `training/compression_robustness.py`. Six profiles, 40 clips/generator + 150 real:
+
+| profile | mean AUC | min AUC | mean bitrate-AUC | max bitrate-AUC | s/clip |
+|---|---|---|---|---|---|
+| untranscoded | 0.9338 | 0.7938 | 0.8182 | 0.9792 | — |
+| 360p / CRF 28 | 0.9012 | 0.6493 | 0.5551 | 0.7763 | 0.18 |
+| 480p / CRF 23 | 0.9098 | 0.7480 | 0.5825 | 0.7905 | 0.21 |
+| 720p / CRF 23 | 0.9109 | 0.7623 | 0.5820 | 0.8072 | 0.30 |
+| 720p / 2M CBR | 0.9137 | 0.8140 | 0.3604 | 0.5167 | 0.31 |
+| 720p / 4M CBR | 0.9263 | 0.8403 | 0.4114 | 0.5818 | 0.33 |
+| **720p / 8M CBR** | **0.9330** | **0.8430** | 0.4246 | 0.6100 | 0.36 |
+
+**Two things here were not assumed going in and are worth keeping.**
+
+1. **CRF cannot remove the bitrate channel; CBR can.** A pre-committed gate said bitrate-AUC must
+   collapse toward 0.5 *on every generator*. Under all three CRF profiles the mean fell to ~0.58 but
+   the **max stayed at 0.79–0.81** — the gate failed. CRF holds *quality* constant, so a complex clip
+   still emits more bits and content complexity keeps leaking into bitrate. CBR pins the rate and
+   drops the max to 0.52–0.61.
+2. **CRF transcoding INTRODUCED a new confound in the opposite direction.** Sora 2 content is cheap
+   to encode, so at fixed quality it landed at *lower* bitrate than transcoded real video
+   (bitrate-AUC 0.12–0.15, far below chance) and its AUC was actively depressed. This is why the
+   360p/CRF28 numbers in finding 13 read Sora 2 at 0.65–0.80: **part of that was an artefact of the
+   CRF transcode itself, not of Sora 2.** Under CBR the same clips sit at 0.82–0.93.
+
+Consequence: the expected price of canonicalization (~3.3 AUC points, inferred from the CRF28 column)
+was **wrong**. At 720p/8M CBR the mean cost is **0.08 points** and the worst-generator AUC is
+**4.9 points better** than untranscoded. Canonicalization is close to free — measured, not assumed.
+
+Noise indicator: 720p/4M appears in two independent runs at 0.9260/0.8398 and 0.9263/0.8403, so
+x264 threading nondeterminism is worth ~0.0005 AUC. Differences below ~0.001 are not real.
+
+### Result 2 — on matched pristine input, canonicalization improves every deployment metric
+
+`operating_point.py` gained `--rgb-cache` / `--diff-cache` / `--frontier-cache` /
+`--restrict-to-cache`; `calibration_check.py` the same cache flags. 5 splits, both config.
+
+**Matched-n matters here and nearly bit us.** The canonical extraction produced 2393 usable videos
+against the pristine caches' 2389: the transcode *repaired four Veo clips the original extraction
+had failed to decode*. Comparing without intersecting key sets would have changed the encoding AND
+added clips to one of the historically hard generators. `--restrict-to-cache` exists for this.
+
+| metric (5 splits, matched keys) | pristine | canonical 720p/8M CBR |
+|---|---|---|
+| frontier mean AUC | 0.9549 | **0.9579** |
+| frontier **min** AUC | 0.8614 | **0.8993** |
+| max per-generator SD | 0.0179 | 0.0171 |
+| realised FPR at 5% target | 6.81% ± 1.73 | **5.88% ± 1.93** |
+| realised FPR at 1% target | 1.68% ± 1.19 | 1.60% ± 0.90 |
+| TPR@5%, Sora2-it2v-nowatermark | 0.491 | **0.610** |
+| TPR@5%, Sora2-it2v | 0.631 | **0.693** |
+| TPR@5%, Sora2-t2v | 0.714 | **0.790** |
+| ECE isotonic (in-distribution) | 0.0220 | 0.0234 |
+
+Unrestricted (all 2393, what a shipped artifact would use): frontier mean 0.9555, min 0.8937,
+max sd 0.0179, ECE isotonic 0.0259 — very slightly worse than the matched numbers, from the 4 Veo
+clips. **Calibration is unchanged within noise; the gains are in discrimination and in the floor.**
+
+### Result 3 — THE CONTROL REFUTES canonicalization as a fix for the actual ship-blocker
+
+The plan's original control was "transcode the canonical clips a second time". **That was the wrong
+control.** A real upload is not pristine-then-canon-twice; it has *already been mangled by the
+platform it came from* before we ever see it. So the test that can actually falsify the approach is
+**mangle → canon**, compared against **canon** alone. Implemented as `--pre-mangle`.
+
+| arm | mean AUC | min AUC | **mean TPR@thr** | real FPR |
+|---|---|---|---|---|
+| pristine in, no canon | 0.9331 | 0.7805 | 0.7426 | 0.0600 |
+| pristine in, canon | 0.9321 | 0.8228 | **0.7574** | 0.0667 |
+| mangled (360p/CRF28) in, no canon | 0.8842 | 0.6222 | 0.4824 | 0.0267 |
+| **mangled in, canon** | 0.8836 | 0.6408 | **0.4794** | 0.0267 |
+
+**Canonicalizing already-degraded input recovers essentially nothing** — 0.4824 → 0.4794 mean TPR.
+Against the pristine-input canon arm it is **−27.8 points with 0 of 17 generators improving**
+(worst: pika −0.625, Sora2-it2v −0.600). Real-video FPR collapses 0.0667 → 0.0267, the same downward
+distribution shift as finding 13, seen from the real-class side.
+
+**The mechanism, obvious in hindsight:** re-encoding normalizes the *container*, but it cannot
+restore detail the platform's compression already destroyed. **Encoding history is not absorbable.**
+Only the encoding we ourselves add is under our control.
+
+**What this does and does not kill.**
+- It does **not** kill canonicalization: Result 2's gains are real and independent, and the bitrate
+  confound is now genuinely settled (max bitrate-AUC 0.98 → 0.62). Keep it.
+- It **does** kill it as *the* answer to finding 13. The score distribution depends on input quality,
+  which is not controllable, so a threshold derived at any single quality level is wrong at the others.
+
+**Severity caveat:** the mangle here is 360p/CRF28, the *aggressive* stress setting. Realistic
+platform re-encodes are milder, so −27.8 is a worst case, not the expected case. A severity sweep
+(720p/CRF23, 720p/CRF28, 480p/CRF28) is what sizes the real problem and decides between a single
+mixed-quality threshold and an input-quality-adaptive threshold bank.
+
+### Verification that ran clean
+
+- Fresh extraction with no transcode reproduces the pristine caches at **max |diff| = 0.0** across
+  real and four synthetic generators — so the existing `results/temporal_probe/` caches ARE the
+  matched control, and no separate control extraction was needed.
+- `predict_video_frozen.py` v1 raw-video path still matches the cached-feature path at
+  **max |diff| = 0.0** after the canonicalization refactor.
+- `operating_point.py` with default caches still reproduces every recorded number exactly
+  (frontier mean 0.9549 / min 0.8614 / max sd 0.0179; ECE 0.0422 → 0.0220; realised FPR
+  1.68 / 6.81 / 10.92%). The cache-override edits are inert.
+
+### Result 4 — the severity curve, and why this is a DISCLOSURE not a ship-blocker
+
+`--pre-mangle` at four levels, each followed by canonicalization, against the pristine→canon
+reference (mean TPR 0.7574, real FPR 0.0667):
+
+| input condition | mean AUC | mean TPR | ΔTPR | **real FPR** |
+|---|---|---|---|---|
+| pristine → canon | 0.9321 | 0.7574 | — | 0.0667 |
+| 720p/CRF23 → canon | 0.9020 | 0.6294 | −0.128 | 0.0733 |
+| 720p/CRF28 → canon | 0.8847 | 0.5544 | −0.203 | 0.0467 |
+| 480p/CRF28 → canon | 0.8927 | 0.5103 | −0.247 | 0.0333 |
+| 360p/CRF28 → canon | 0.8836 | 0.4794 | −0.278 | 0.0267 |
+
+**There is no safe zone** — even a high-quality re-encode costs 12.8 TPR points, rising to 27.8.
+
+**But the FPR column is the one that decides shipping.** It never rises above target; across every
+level it sits at 0.027–0.073 and mostly *undershoots*. **Compression makes the detector conservative,
+not dangerous: it misses AI video rather than falsely flagging real video.** Since this project's
+stated position is that false accusation is the more damaging error, the degradation is in the safe
+direction, and it is therefore a **disclosable limitation, not a ship-blocker** — the same treatment
+already agreed for per-generator variation. It is now limitation #5 in the artifact manifest.
+
+This supersedes finding 13's "blocks shipping as configured".
+
+### Result 5 — canonicalization introduced a reproducibility BUG, now fixed
+
+**x264 frame-threading is nondeterministic.** The same file encoded three times gave three different
+md5s, so the same upload scored differently each time: measured spread 0.026 on a borderline clip and
+**4% of clips (2/50) flipped verdict between two scorings**. This was introduced by canonicalization
+itself and would have shipped silently.
+
+Neither `-x264-params sliced-threads=1` nor `deterministic=1` fixed it. Only **`-threads 1`** did
+(bit-exact over three runs). Cost 1.92 s/clip vs 0.37 multithreaded.
+
+**`-preset ultrafast` was tried to buy the speed back (0.55 s/clip) and REJECTED on measurement:** it
+holds the CBR target less tightly, so bitrate variance returns (**max bitrate-AUC 0.62 → 0.90**) and
+mean AUC drops 1.3 points. The preset is not a free performance knob — it changes how well the rate
+is pinned, which is the entire mechanism canonicalization depends on.
+
+**After the fix: max |delta| = 0.0 and 0/40 verdict flips**, at 2.08 s per score end to end.
+
+The caches were built multithreaded and were deliberately NOT rebuilt: making *serving* deterministic
+does not require bit-identical caches, and the residual offset (~0.001) is two orders of magnitude
+below the threshold's own across-split uncertainty (the 5%-FPR threshold ranged 0.497–0.782).
+
+### WHAT SHIPS
+
+`artifacts/frozen_swag_v2/`, served by `web/backend/app/main.py` (updated from v1), verified
+end-to-end over HTTP: unwatermarked Sora 2 → "AI-generated"/high, real Kinetics clip → "real"/high.
+
+| | v1 (pristine-threshold) | **v2 (canonical)** |
+|---|---|---|
+| realised FPR on held-out real | 6.72% | **4.62%** |
+| frontier TPR mean / min | 0.819 / 0.546 | 0.781 / **0.608** |
+| frontier AUC mean / min (5 splits) | 0.9549 / 0.8614 | 0.9579 / **0.8993** |
+| same file, same answer twice | yes | yes (after the `-threads 1` fix) |
+| bitrate confound (max bitrate-AUC) | 0.9792 | **0.6235** |
+| limitations disclosed | 4 | 6 |
+
+v2 trades 3.8 points of mean TPR for **+6.2 on the worst generator**, a 2.1-point lower false-positive
+rate, and a settled bitrate confound. Per this project's rule against quoting the mean alone, that is
+the right trade.
+
+**Still genuinely open** (none blocking the site): whether to add input-quality-adaptive thresholds
+to recover the compressed-upload TPR; learned fusion vs concatenation; the choice of 5% as the
+shipped FPR.

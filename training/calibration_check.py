@@ -67,16 +67,21 @@ def main():
     ap = argparse.ArgumentParser(description="Does calibration transfer out of distribution?")
     ap.add_argument("--seeds", type=int, nargs="+", default=[42, 123, 7, 2024, 31337])
     ap.add_argument("--config", default="both", choices=("rgb", "both"))
+    # See operating_point.py: lets this run against canonically re-encoded features unchanged.
+    ap.add_argument("--rgb-cache", default=str(RGB_CACHE))
+    ap.add_argument("--diff-cache", default=str(DIFF_CACHE))
+    ap.add_argument("--frontier-cache", default=str(FRONTIER_CACHE))
+    ap.add_argument("--tag", default=None, help="suffix for the output filename")
     args = ap.parse_args()
 
     man = load_manifest()
-    rgb = np.load(RGB_CACHE, allow_pickle=True)
-    dif = np.load(DIFF_CACHE, allow_pickle=True)
+    rgb = np.load(args.rgb_cache, allow_pickle=True)
+    dif = np.load(args.diff_cache, allow_pickle=True)
     keys = [k for k in rgb.files if k in man and k in dif.files]
     by_gen = get_videos_by_generator({k: man[k] for k in keys})
     gens = sorted(g for g in by_gen if g != "real")
 
-    front_raw = np.load(FRONTIER_CACHE, allow_pickle=True)
+    front_raw = np.load(args.frontier_cache, allow_pickle=True)
     front_by_gen = {}
     for k in front_raw.files:
         front_by_gen.setdefault(Path(k).parent.name, []).append(front_raw[k])

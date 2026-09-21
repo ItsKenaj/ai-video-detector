@@ -1,0 +1,479 @@
+{
+  "arms": [
+    {
+      "name": "original",
+      "height": null,
+      "crf": null,
+      "bitrate": null
+    },
+    {
+      "name": "h720_crf23",
+      "height": 720,
+      "crf": 23,
+      "bitrate": null
+    },
+    {
+      "name": "h720_b2M",
+      "height": 720,
+      "crf": null,
+      "bitrate": "2M"
+    },
+    {
+      "name": "h720_b4M",
+      "height": 720,
+      "crf": null,
+      "bitrate": "4M"
+    }
+  ],
+  "crfs": [
+    28,
+    38
+  ],
+  "height": 360,
+  "profiles": [
+    "720:23",
+    "720:b2M",
+    "720:b4M"
+  ],
+  "per_generator": 40,
+  "n_real": 150,
+  "threshold": 0.6229412617842808,
+  "results": {
+    "original": {
+      "Sora2-it2v": {
+        "auc": 0.8596666666666667,
+        "tpr_at_threshold": 0.65,
+        "bitrate_auc": 0.9233333333333333,
+        "n": 40
+      },
+      "Sora2-it2v-nowatermark": {
+        "auc": 0.7938333333333333,
+        "tpr_at_threshold": 0.525,
+        "bitrate_auc": 0.6363333333333333,
+        "n": 40
+      },
+      "Sora2-t2v": {
+        "auc": 0.9161666666666667,
+        "tpr_at_threshold": 0.75,
+        "bitrate_auc": 0.919,
+        "n": 40
+      },
+      "alpha": {
+        "auc": 0.9671666666666667,
+        "tpr_at_threshold": 0.925,
+        "bitrate_auc": 0.8993333333333334,
+        "n": 40
+      },
+      "hunyuan": {
+        "auc": 0.9686666666666667,
+        "tpr_at_threshold": 0.925,
+        "bitrate_auc": 0.47833333333333333,
+        "n": 40
+      },
+      "kling-v2.1-master": {
+        "auc": 0.9151666666666666,
+        "tpr_at_threshold": 0.675,
+        "bitrate_auc": 0.9791666666666666,
+        "n": 40
+      },
+      "marey": {
+        "auc": 0.9333333333333333,
+        "tpr_at_threshold": 0.85,
+        "bitrate_auc": 0.9566666666666666,
+        "n": 40
+      },
+      "mochi-1": {
+        "auc": 0.9584999999999999,
+        "tpr_at_threshold": 0.9,
+        "bitrate_auc": 0.5138333333333333,
+        "n": 40
+      },
+      "pika": {
+        "auc": 0.9676666666666667,
+        "tpr_at_threshold": 0.875,
+        "bitrate_auc": 0.7803333333333333,
+        "n": 40
+      },
+      "pika2.2": {
+        "auc": 0.9644999999999999,
+        "tpr_at_threshold": 0.825,
+        "bitrate_auc": 0.7725,
+        "n": 40
+      },
+      "ray2": {
+        "auc": 0.9125,
+        "tpr_at_threshold": 0.65,
+        "bitrate_auc": 0.6988333333333333,
+        "n": 40
+      },
+      "seedance-1-pro": {
+        "auc": 0.8835,
+        "tpr_at_threshold": 0.625,
+        "bitrate_auc": 0.9631666666666666,
+        "n": 40
+      },
+      "sora": {
+        "auc": 0.9688333333333334,
+        "tpr_at_threshold": 0.9,
+        "bitrate_auc": 0.9428333333333334,
+        "n": 40
+      },
+      "veo2": {
+        "auc": 0.9601666666666667,
+        "tpr_at_threshold": 0.875,
+        "bitrate_auc": 0.8759999999999999,
+        "n": 40
+      },
+      "veo3": {
+        "auc": 0.9585,
+        "tpr_at_threshold": 0.9,
+        "bitrate_auc": 0.7488333333333332,
+        "n": 40
+      },
+      "veo31": {
+        "auc": 0.9721666666666666,
+        "tpr_at_threshold": 0.875,
+        "bitrate_auc": 0.9095,
+        "n": 40
+      },
+      "wan2.1": {
+        "auc": 0.9746666666666666,
+        "tpr_at_threshold": 0.95,
+        "bitrate_auc": 0.9115,
+        "n": 40
+      },
+      "_real_fpr": 0.11333333333333333,
+      "_height": null,
+      "_crf": null,
+      "_bitrate": null,
+      "_transcode_sec_per_clip": 0.0
+    },
+    "h720_crf23": {
+      "Sora2-it2v": {
+        "auc": 0.7703333333333334,
+        "tpr_at_threshold": 0.275,
+        "bitrate_auc": 0.15283333333333335,
+        "n": 40
+      },
+      "Sora2-it2v-nowatermark": {
+        "auc": 0.7623333333333333,
+        "tpr_at_threshold": 0.375,
+        "bitrate_auc": 0.15683333333333332,
+        "n": 40
+      },
+      "Sora2-t2v": {
+        "auc": 0.855,
+        "tpr_at_threshold": 0.45,
+        "bitrate_auc": 0.13766666666666666,
+        "n": 40
+      },
+      "alpha": {
+        "auc": 0.9606666666666666,
+        "tpr_at_threshold": 0.925,
+        "bitrate_auc": 0.7090000000000001,
+        "n": 40
+      },
+      "hunyuan": {
+        "auc": 0.9363333333333334,
+        "tpr_at_threshold": 0.825,
+        "bitrate_auc": 0.5801666666666667,
+        "n": 40
+      },
+      "kling-v2.1-master": {
+        "auc": 0.9345,
+        "tpr_at_threshold": 0.7,
+        "bitrate_auc": 0.624,
+        "n": 40
+      },
+      "marey": {
+        "auc": 0.9501666666666666,
+        "tpr_at_threshold": 0.875,
+        "bitrate_auc": 0.6758333333333334,
+        "n": 40
+      },
+      "mochi-1": {
+        "auc": 0.9304999999999999,
+        "tpr_at_threshold": 0.725,
+        "bitrate_auc": 0.6503333333333333,
+        "n": 40
+      },
+      "pika": {
+        "auc": 0.9335,
+        "tpr_at_threshold": 0.75,
+        "bitrate_auc": 0.6666666666666667,
+        "n": 40
+      },
+      "pika2.2": {
+        "auc": 0.9448333333333333,
+        "tpr_at_threshold": 0.725,
+        "bitrate_auc": 0.7783333333333333,
+        "n": 40
+      },
+      "ray2": {
+        "auc": 0.8838333333333332,
+        "tpr_at_threshold": 0.575,
+        "bitrate_auc": 0.6016666666666667,
+        "n": 40
+      },
+      "seedance-1-pro": {
+        "auc": 0.8913333333333333,
+        "tpr_at_threshold": 0.625,
+        "bitrate_auc": 0.7366666666666666,
+        "n": 40
+      },
+      "sora": {
+        "auc": 0.9481666666666666,
+        "tpr_at_threshold": 0.85,
+        "bitrate_auc": 0.775,
+        "n": 40
+      },
+      "veo2": {
+        "auc": 0.9341666666666667,
+        "tpr_at_threshold": 0.8,
+        "bitrate_auc": 0.7235,
+        "n": 40
+      },
+      "veo3": {
+        "auc": 0.9451666666666667,
+        "tpr_at_threshold": 0.775,
+        "bitrate_auc": 0.5773333333333333,
+        "n": 40
+      },
+      "veo31": {
+        "auc": 0.9513333333333334,
+        "tpr_at_threshold": 0.825,
+        "bitrate_auc": 0.8071666666666667,
+        "n": 40
+      },
+      "wan2.1": {
+        "auc": 0.9526666666666667,
+        "tpr_at_threshold": 0.85,
+        "bitrate_auc": 0.5405,
+        "n": 40
+      },
+      "_real_fpr": 0.09333333333333334,
+      "_height": 720,
+      "_crf": 23,
+      "_bitrate": null,
+      "_transcode_sec_per_clip": 0.3013864660837564
+    },
+    "h720_b2M": {
+      "Sora2-it2v": {
+        "auc": 0.8318333333333333,
+        "tpr_at_threshold": 0.5,
+        "bitrate_auc": 0.4568333333333333,
+        "n": 40
+      },
+      "Sora2-it2v-nowatermark": {
+        "auc": 0.8140000000000001,
+        "tpr_at_threshold": 0.55,
+        "bitrate_auc": 0.491,
+        "n": 40
+      },
+      "Sora2-t2v": {
+        "auc": 0.9023333333333333,
+        "tpr_at_threshold": 0.725,
+        "bitrate_auc": 0.5166666666666666,
+        "n": 40
+      },
+      "alpha": {
+        "auc": 0.9541666666666666,
+        "tpr_at_threshold": 0.9,
+        "bitrate_auc": 0.3005,
+        "n": 40
+      },
+      "hunyuan": {
+        "auc": 0.9216666666666666,
+        "tpr_at_threshold": 0.775,
+        "bitrate_auc": 0.3466666666666667,
+        "n": 40
+      },
+      "kling-v2.1-master": {
+        "auc": 0.9328333333333333,
+        "tpr_at_threshold": 0.75,
+        "bitrate_auc": 0.20149999999999998,
+        "n": 40
+      },
+      "marey": {
+        "auc": 0.9473333333333334,
+        "tpr_at_threshold": 0.9,
+        "bitrate_auc": 0.23616666666666666,
+        "n": 40
+      },
+      "mochi-1": {
+        "auc": 0.918,
+        "tpr_at_threshold": 0.775,
+        "bitrate_auc": 0.38883333333333336,
+        "n": 40
+      },
+      "pika": {
+        "auc": 0.9275,
+        "tpr_at_threshold": 0.725,
+        "bitrate_auc": 0.49699999999999994,
+        "n": 40
+      },
+      "pika2.2": {
+        "auc": 0.9418333333333333,
+        "tpr_at_threshold": 0.75,
+        "bitrate_auc": 0.4406666666666667,
+        "n": 40
+      },
+      "ray2": {
+        "auc": 0.8826666666666667,
+        "tpr_at_threshold": 0.55,
+        "bitrate_auc": 0.3593333333333333,
+        "n": 40
+      },
+      "seedance-1-pro": {
+        "auc": 0.8766666666666667,
+        "tpr_at_threshold": 0.6,
+        "bitrate_auc": 0.32466666666666666,
+        "n": 40
+      },
+      "sora": {
+        "auc": 0.9308333333333334,
+        "tpr_at_threshold": 0.825,
+        "bitrate_auc": 0.369,
+        "n": 40
+      },
+      "veo2": {
+        "auc": 0.9205,
+        "tpr_at_threshold": 0.75,
+        "bitrate_auc": 0.4171666666666667,
+        "n": 40
+      },
+      "veo3": {
+        "auc": 0.9408333333333333,
+        "tpr_at_threshold": 0.75,
+        "bitrate_auc": 0.22283333333333333,
+        "n": 40
+      },
+      "veo31": {
+        "auc": 0.9444999999999999,
+        "tpr_at_threshold": 0.825,
+        "bitrate_auc": 0.3431666666666667,
+        "n": 40
+      },
+      "wan2.1": {
+        "auc": 0.9453333333333334,
+        "tpr_at_threshold": 0.775,
+        "bitrate_auc": 0.21550000000000002,
+        "n": 40
+      },
+      "_real_fpr": 0.12,
+      "_height": 720,
+      "_crf": null,
+      "_bitrate": "2M",
+      "_transcode_sec_per_clip": 0.30827764717929335
+    },
+    "h720_b4M": {
+      "Sora2-it2v": {
+        "auc": 0.8656666666666666,
+        "tpr_at_threshold": 0.675,
+        "bitrate_auc": 0.5186666666666666,
+        "n": 40
+      },
+      "Sora2-it2v-nowatermark": {
+        "auc": 0.8398333333333333,
+        "tpr_at_threshold": 0.65,
+        "bitrate_auc": 0.5056666666666667,
+        "n": 40
+      },
+      "Sora2-t2v": {
+        "auc": 0.9179999999999999,
+        "tpr_at_threshold": 0.8,
+        "bitrate_auc": 0.5855,
+        "n": 40
+      },
+      "alpha": {
+        "auc": 0.9608333333333333,
+        "tpr_at_threshold": 0.925,
+        "bitrate_auc": 0.3903333333333333,
+        "n": 40
+      },
+      "hunyuan": {
+        "auc": 0.9375,
+        "tpr_at_threshold": 0.925,
+        "bitrate_auc": 0.34900000000000003,
+        "n": 40
+      },
+      "kling-v2.1-master": {
+        "auc": 0.9295,
+        "tpr_at_threshold": 0.7,
+        "bitrate_auc": 0.254,
+        "n": 40
+      },
+      "marey": {
+        "auc": 0.947,
+        "tpr_at_threshold": 0.9,
+        "bitrate_auc": 0.35216666666666663,
+        "n": 40
+      },
+      "mochi-1": {
+        "auc": 0.9331666666666666,
+        "tpr_at_threshold": 0.85,
+        "bitrate_auc": 0.4131666666666667,
+        "n": 40
+      },
+      "pika": {
+        "auc": 0.9435,
+        "tpr_at_threshold": 0.825,
+        "bitrate_auc": 0.492,
+        "n": 40
+      },
+      "pika2.2": {
+        "auc": 0.9518333333333333,
+        "tpr_at_threshold": 0.775,
+        "bitrate_auc": 0.43916666666666665,
+        "n": 40
+      },
+      "ray2": {
+        "auc": 0.8945,
+        "tpr_at_threshold": 0.575,
+        "bitrate_auc": 0.3835,
+        "n": 40
+      },
+      "seedance-1-pro": {
+        "auc": 0.8853333333333333,
+        "tpr_at_threshold": 0.65,
+        "bitrate_auc": 0.3788333333333333,
+        "n": 40
+      },
+      "sora": {
+        "auc": 0.9463333333333332,
+        "tpr_at_threshold": 0.85,
+        "bitrate_auc": 0.5011666666666666,
+        "n": 40
+      },
+      "veo2": {
+        "auc": 0.9356666666666666,
+        "tpr_at_threshold": 0.85,
+        "bitrate_auc": 0.44,
+        "n": 40
+      },
+      "veo3": {
+        "auc": 0.9465,
+        "tpr_at_threshold": 0.85,
+        "bitrate_auc": 0.25516666666666665,
+        "n": 40
+      },
+      "veo31": {
+        "auc": 0.9523333333333333,
+        "tpr_at_threshold": 0.85,
+        "bitrate_auc": 0.41433333333333333,
+        "n": 40
+      },
+      "wan2.1": {
+        "auc": 0.955,
+        "tpr_at_threshold": 0.85,
+        "bitrate_auc": 0.2595,
+        "n": 40
+      },
+      "_real_fpr": 0.12,
+      "_height": 720,
+      "_crf": null,
+      "_bitrate": "4M",
+      "_transcode_sec_per_clip": 0.31966979044029514
+    }
+  }
+}

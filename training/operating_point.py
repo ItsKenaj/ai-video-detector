@@ -124,16 +124,37 @@ def main():
     ap = argparse.ArgumentParser(description="Operating point + error bars")
     ap.add_argument("--seeds", type=int, nargs="+", default=[42, 123, 7, 2024, 31337])
     ap.add_argument("--config", default="both", choices=("rgb", "both"))
+    # Cache overrides exist so this script can be re-run against features extracted from
+    # CANONICALLY RE-ENCODED video (preprocessing/extract_canonical_features.py) without
+    # duplicating any of the split/threshold/calibration logic below -- the whole point of the
+    # canonicalization fix is that the threshold must be derived on the encoding it will be
+    # applied to, and that is a change of input features, not a change of method.
+    ap.add_argument("--rgb-cache", default=str(RGB_CACHE))
+    ap.add_argument("--diff-cache", default=str(DIFF_CACHE))
+    ap.add_argument("--frontier-cache", default=str(FRONTIER_CACHE))
+    # Matched-n guard. The canonical caches contain 4 Veo clips the pristine ones do not: the
+    # transcode repaired videos the original extraction failed to decode. Comparing a canonical run
+    # against a pristine run without this would change the encoding AND add clips to one generator,
+    # and Veo is one of the historically hard ones -- exactly the underpowered-comparison trap this
+    # project has been caught by before. Point this at the other arm's cache to intersect key sets.
+    ap.add_argument("--restrict-to-cache", default=None,
+                    help="keep only videos also present in this npz, so two arms compare on equal n")
+    ap.add_argument("--tag", default=None, help="suffix for the output filename")
     args = ap.parse_args()
 
     man = load_manifest()
-    rgb = np.load(RGB_CACHE, allow_pickle=True)
-    dif = np.load(DIFF_CACHE, allow_pickle=True)
+    rgb = np.load(args.rgb_cache, allow_pickle=True)
+    dif = np.load(args.diff_cache, allow_pickle=True)
     keys = [k for k in rgb.files if k in man and k in dif.files]
+    if args.restrict_to_cache:
+        keep = set(np.load(args.restrict_to_cache, allow_pickle=True).files)
+        dropped = len(keys) - len([k for k in keys if k in keep])
+        keys = [k for k in keys if k in keep]
+        print(f"[restrict] {args.restrict_to_cache}: kept {len(keys)}, dropped {dropped}")
     by_gen = get_videos_by_generator({k: man[k] for k in keys})
     gens = sorted(g for g in by_gen if g != "real")
 
-    front_raw = np.load(FRONTIER_CACHE, allow_pickle=True)
+    front_raw = np.load(args.frontier_cache, allow_pickle=True)
     front_by_gen = {}
     for k in front_raw.files:
         front_by_gen.setdefault(Path(k).parent.name, []).append(front_raw[k])
@@ -204,6 +225,7 @@ def main():
     auc_agg = agg(lambda r, g: r["auc"][g])
 
     print(f"\n=== config={args.config}, {len(args.seeds)} splits ===")
+    print(f"    features: {Path(args.rgb_cache).name} | {Path(args.frontier_cache).name}")
     print("\n-- FRONTIER generators: AUC and TPR at fixed FPR (mean +/- sd over splits) --")
     print(f"{'generator':26s}{'AUC':>16s}{'TPR@1%':>15s}{'TPR@5%':>15s}{'TPR@10%':>15s}")
     for g in sorted(frontier, key=lambda g: -auc_agg[g][0]):
@@ -230,8 +252,10 @@ def main():
           f"(max per-generator sd {max(auc_agg[g][1] for g in frontier):.4f})")
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    out = OUT_DIR / f"operating_point_{args.config}.json"
+    out = OUT_DIR / f"operating_point_{args.config}{'_' + args.tag if args.tag else ''}.json"
     out.write_text(json.dumps({"config": args.config, "seeds": args.seeds,
+                               "rgb_cache": args.rgb_cache, "diff_cache": args.diff_cache,
+                               "frontier_cache": args.frontier_cache,
                                "target_fprs": list(TARGET_FPRS), "per_seed": per_seed,
                                "auc_mean_sd": auc_agg}, indent=2))
     print(f"  wrote {out}")
