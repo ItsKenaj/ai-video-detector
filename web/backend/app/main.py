@@ -27,7 +27,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from inference.predict_video_frozen import FrozenDetector
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-ARTIFACT_DIR = REPO_ROOT / "artifacts" / "frozen_swag_v1"
+ARTIFACT_DIR = REPO_ROOT / "artifacts" / "frozen_swag_v2"
 
 # Detector + manifest are loaded once at startup and stashed here, rather than
 # reloaded per-request — building the frozen encoder is the expensive part.

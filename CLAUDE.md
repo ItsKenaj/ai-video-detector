@@ -29,20 +29,24 @@ current-state document and is more up to date than this file):
 
 So the founding failure — near-chance on a quarter of unseen generators — is gone.
 
-**The remaining ship-blocker is the OPERATING POINT, not generalization.** Two measured
-findings gate any launch:
-1. **AUC is not the deployment metric.** At a 5% false-positive rate the detector
-   catches 49% of unwatermarked Sora 2. Quote TPR at the shipped FPR, never AUC alone.
-2. **Compression breaks the threshold.** Under ordinary re-encoding (the *normal* case
-   for uploads) mean AUC falls only 3.7 points but **TPR at the shipped threshold falls
-   40 points**, because compression shifts the whole score distribution down. Fixing
-   this — re-deriving threshold/calibrator on transcoded data, or making them adaptive —
-   is the top open task.
+**The operating point is now RESOLVED (2026-08-22) and nothing blocks the site.** Inputs are
+canonicalized to 720p/8M CBR before scoring, and the threshold and calibrator are derived on that
+same encoding. Two measured findings still shape how it must be described:
+1. **AUC is not the deployment metric.** Quote TPR at the shipped FPR, never AUC alone.
+   On v2 the worst unseen generator is caught 61% of the time at a 4.6% false-positive rate.
+2. **Compression lowers detection but NOT precision.** Video already compressed before
+   upload is detected 13-28 points less often. But across every level tested the real-video
+   false-positive rate stayed at or below target — it misses AI video rather than falsely
+   flagging real video. That is the safe direction, so it ships as a disclosed limitation.
+   Recovering that TPR with input-quality-adaptive thresholds is the top open task, not a
+   blocker.
 
-**What is currently served:** `artifacts/frozen_swag_v1/` via `web/backend/app/main.py`
+**What is currently served:** `artifacts/frozen_swag_v2/` via `web/backend/app/main.py`
 (built by `inference/export_frozen_artifact.py`, scored by
-`inference/predict_video_frozen.py`). It carries an isotonic calibrator and a threshold
-chosen at a 5% target FPR, and the UI shows a **confidence band, never a percentage** —
+`inference/predict_video_frozen.py`). It carries an isotonic calibrator, a threshold
+chosen at a 5% target FPR, and a canonical input profile (every upload is re-encoded to
+720p/8M CBR before scoring, so the threshold is applied at the encoding it was derived
+on). The UI shows a **confidence band, never a percentage** —
 because calibration error roughly doubles on unseen generators and the model is ~60%
 confident when wrong there. `artifacts/resnet18_v1/` and `inference/predict_video.py`
 are untouched but no longer used by the service.

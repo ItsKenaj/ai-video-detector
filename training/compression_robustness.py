@@ -37,9 +37,25 @@ DESIGN NOTES:
 - **Subsampled per generator** to keep the run to ~1 hour. Sampling is seeded and takes the first N
   after a seeded shuffle, so re-runs hit the same clips.
 
+PROFILE SWEEP (added 2026-08-19): the original run fixed the height at 360 and varied only CRF,
+which answers "does it survive compression" but not "which single profile should we canonicalize
+*to*". Those are different questions: canonicalization needs the profile that removes bitrate as an
+information channel while destroying the least signal, and 360p was chosen here as a stress test,
+not as a candidate. `--profiles H:CRF ...` sweeps (height, CRF) pairs so the canon is picked on
+measurement. `--crfs`/`--height` still work and are equivalent to a sweep at one height.
+
+`H:bRATE` (e.g. `720:b2M`) selects a CONSTANT-BITRATE profile instead. Added 2026-08-19 because the
+first sweep failed its own gate: mean bitrate-AUC fell 0.8182 -> 0.58 under CRF, but the **max**
+across generators stayed at 0.79-0.81, i.e. no CRF profile removed the encoding channel everywhere.
+CRF holds quality constant, not rate, so a complex clip still emits more bits and content
+complexity keeps leaking into bitrate. CBR pins the rate and should collapse the max too. Two rates
+are swept rather than one for the same reason two CRF levels were: a single rate cannot separate
+"CBR works" from "that rate happened to be harmless".
+
 Usage:
     python -m training.compression_robustness --per-generator 40
     python -m training.compression_robustness --crfs 28 --per-generator 20   # quick pass
+    python -m training.compression_robustness --profiles 720:23 480:23 360:28   # canon selection
 """
 
 import argparse
@@ -48,6 +64,7 @@ import random
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -57,6 +74,9 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 from tqdm import tqdm
 
+# One definition of transcode(), shared with the serving path, so this experiment and the
+# deployed detector provably cannot drift apart in how they re-encode video.
+from preprocessing.extract_canonical_features import transcode
 from preprocessing.extract_sequences import plan_video, extract_one
 from training.cross_generator_experiment import load_manifest, get_videos_by_generator
 from training.frozen_encoder_probe import build_encoder, DEVICE
@@ -67,22 +87,6 @@ RGB_CACHE = Path("results/temporal_probe/features_seq_rgb.npz")
 DIFF_CACHE = Path("results/temporal_probe/features_seq_diff_a10.npz")
 OUT_DIR = Path("results/compression")
 SEQ_LEN, TARGET_FPS, ALPHA = 8, 8.0, 10.0
-
-
-def transcode(src, dst, crf, height):
-    """Re-encode to a common profile: H.264, fixed height, fixed CRF, fixed fps.
-
-    `-vf scale=-2:H` keeps the aspect ratio while forcing the height (the -2 rounds width to an even
-    number, which H.264 requires). Audio is dropped: it is never read by the model and only adds
-    time. `-preset veryfast` because encoding quality of the *transcode itself* is not the variable
-    under study -- CRF is.
-    """
-    r = subprocess.run(
-        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(src),
-         "-vf", f"scale=-2:{height}", "-c:v", "libx264", "-crf", str(crf),
-         "-preset", "veryfast", "-an", str(dst)],
-        capture_output=True, text=True, timeout=180)
-    return r.returncode == 0 and dst.exists() and dst.stat().st_size > 0
 
 
 def encode_clip(encoder, tf, path):
@@ -122,14 +126,46 @@ def main():
     ap.add_argument("--crfs", type=int, nargs="+", default=[28, 38],
                     help="28 ~ ordinary platform re-encode; 38 ~ aggressive worst case")
     ap.add_argument("--height", type=int, default=360)
+    ap.add_argument("--profiles", nargs="+", default=None, metavar="H:CRF",
+                    help="candidate canonical profiles, e.g. 720:23 480:23 360:28. "
+                         "Overrides --crfs/--height when given.")
     ap.add_argument("--per-generator", type=int, default=40)
     ap.add_argument("--n-real", type=int, default=150)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--tag", default=None, help="suffix for the output filename")
+    # Cache overrides, so the model/threshold can come from CANONICAL features rather than pristine
+    # ones -- required for the control below, which must use the threshold it is testing.
+    ap.add_argument("--rgb-cache", default=str(RGB_CACHE))
+    ap.add_argument("--diff-cache", default=str(DIFF_CACHE))
+    # THE FALSIFYING CONTROL for input canonicalization. Validation clips are canonicalized from a
+    # PRISTINE source, but a real upload has already been mangled by the platform it came from
+    # before we ever see it -- so serving applies the canon transcode to degraded input, which is
+    # not what the threshold was fitted on. If canonicalization genuinely absorbs encoding history,
+    # mangling first and then canonicalizing must land on the same score distribution as
+    # canonicalizing a pristine file. If it does not, canonicalization has only MOVED the problem
+    # and the approach fails. Pass e.g. --pre-mangle 360:28.
+    ap.add_argument("--pre-mangle", default=None, metavar="H:CRF",
+                    help="degrade every clip through this profile BEFORE the arm's own transcode")
     args = ap.parse_args()
 
+    # An "arm" is (name, height, crf); crf=None means score the source file untouched. Building the
+    # list up front keeps the scoring loop below identical for both the CRF-sweep and profile-sweep
+    # entry points -- the two differ only in which arms they enumerate.
+    def parse_profile(spec):
+        h, q = spec.split(":")
+        if q.lower().startswith("b"):                 # e.g. 720:b2M -> constant 2 Mbps
+            return (f"h{h}_{q}", int(h), None, q[1:])
+        return (f"h{h}_crf{int(q)}", int(h), int(q), None)
+
+    if args.profiles:
+        arms = [("original", None, None, None)] + [parse_profile(p) for p in args.profiles]
+    else:
+        arms = [("original", None, None, None)] + [(f"crf{c}", args.height, c, None)
+                                                   for c in args.crfs]
+
     man = load_manifest()
-    rgb_c = np.load(RGB_CACHE, allow_pickle=True)
-    dif_c = np.load(DIFF_CACHE, allow_pickle=True)
+    rgb_c = np.load(args.rgb_cache, allow_pickle=True)
+    dif_c = np.load(args.diff_cache, allow_pickle=True)
     keys = [k for k in rgb_c.files if k in man and k in dif_c.files]
     by_gen = get_videos_by_generator({k: man[k] for k in keys})
     gens = sorted(g for g in by_gen if g != "real")
@@ -142,7 +178,14 @@ def main():
     clf = LogisticRegression(max_iter=5000, class_weight="balanced").fit(X, y)
     threshold = threshold_at_fpr(
         clf.predict_proba(np.stack([vec(rgb_c, dif_c, k, "both") for k in va["real"]]))[:, 1], 0.05)
-    print(f"model fit on {len(fit_vids)} videos; threshold={threshold:.4f} (5% FPR on val)\n")
+    print(f"model fit on {len(fit_vids)} videos; threshold={threshold:.4f} (5% FPR on val)")
+    print(f"features: {Path(args.rgb_cache).name}"
+          + (f"   PRE-MANGLE: {args.pre_mangle}" if args.pre_mangle else "") + "\n")
+
+    mangle = None
+    if args.pre_mangle:
+        mh, mc = args.pre_mangle.split(":")
+        mangle = (int(mh), int(mc))
 
     # --- choose the clips ---
     rng = random.Random(args.seed)
@@ -165,18 +208,35 @@ def main():
     results = {}
 
     try:
-        # arm "original" reuses the source files; each CRF arm transcodes them first
-        for arm in ["original"] + [f"crf{c}" for c in args.crfs]:
-            crf = None if arm == "original" else int(arm[3:])
+        # arm "original" reuses the source files; every other arm transcodes them first
+        for arm, height, crf, rate in arms:
             scores, brs = {}, {}
+            # Wall-clock per transcode becomes per-request latency once a profile is canonicalized,
+            # so it is a selection criterion, not just diagnostics.
+            t_spent, t_count = 0.0, 0
 
             def process(name, paths):
+                nonlocal t_spent, t_count
                 out_s, out_b = [], []
                 for p in tqdm(paths, desc=f"{arm}/{name}", ncols=80, leave=False):
                     use = p
-                    if crf is not None:
-                        dst = work / f"{name}_{p.stem}_{crf}.mp4"
-                        if not transcode(p, dst, crf, args.height):
+                    if mangle is not None:
+                        # Simulate the platform re-encode an upload has already suffered. Applied to
+                        # EVERY arm including "original", so the arms differ only in what we do on
+                        # top of it -- which is the comparison the control needs.
+                        mdst = work / f"{name}_{p.stem}_{arm}_mangled.mp4"
+                        if not transcode(p, mdst, mangle[1], mangle[0]):
+                            continue
+                        use = mdst
+                    if height is not None:
+                        dst = work / f"{name}_{p.stem}_{arm}.mp4"
+                        t0 = time.time()
+                        ok = transcode(use, dst, crf, height, rate)
+                        t_spent += time.time() - t0
+                        t_count += 1
+                        if mangle is not None:
+                            use.unlink(missing_ok=True)
+                        if not ok:
                             continue
                         use = dst
                     v = encode_clip(encoder, tf, use)
@@ -186,7 +246,7 @@ def main():
                     b = bitrate_of(use)
                     if b:
                         out_b.append(b)
-                    if crf is not None:
+                    if height is not None or mangle is not None:
                         use.unlink(missing_ok=True)   # keep peak disk usage flat
                 return out_s, out_b
 
@@ -211,37 +271,50 @@ def main():
                     "n": len(s),
                 }
             arm_res["_real_fpr"] = float(np.mean(np.array(scores["real"]) > threshold))
+            arm_res["_height"], arm_res["_crf"], arm_res["_bitrate"] = height, crf, rate
+            arm_res["_transcode_sec_per_clip"] = (t_spent / t_count) if t_count else 0.0
             results[arm] = arm_res
             aucs = [v["auc"] for k, v in arm_res.items() if not k.startswith("_")]
-            print(f"{arm:10s} mean AUC {np.mean(aucs):.4f}  min {min(aucs):.4f}  "
-                  f"real FPR {arm_res['_real_fpr']:.3f}")
+            print(f"{arm:12s} mean AUC {np.mean(aucs):.4f}  min {min(aucs):.4f}  "
+                  f"real FPR {arm_res['_real_fpr']:.3f}  "
+                  f"transcode {arm_res['_transcode_sec_per_clip']:.2f}s/clip")
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
     # ---- report ----
-    arms = list(results)
-    print(f"\n{'generator':26s}" + "".join(f"{a:>12s}" for a in arms) + f"{'bitrate-AUC (orig -> last)':>30s}")
-    for g in sorted(gen_paths, key=lambda g: results[arms[0]].get(g, {}).get("auc", 0)):
-        if g not in results[arms[0]]:
+    arm_names = list(results)
+    aucs_of = lambda a: [v["auc"] for k, v in results[a].items() if not k.startswith("_")]
+    brs_of = lambda a: [v["bitrate_auc"] for k, v in results[a].items()
+                        if not k.startswith("_") and v["bitrate_auc"]]
+
+    print(f"\n{'generator':26s}" + "".join(f"{a:>12s}" for a in arm_names) + f"{'bitrate-AUC (orig -> last)':>30s}")
+    for g in sorted(gen_paths, key=lambda g: results[arm_names[0]].get(g, {}).get("auc", 0)):
+        if g not in results[arm_names[0]]:
             continue
-        row = f"{g:26s}" + "".join(f"{results[a][g]['auc']:12.4f}" for a in arms)
-        b0, b1 = results[arms[0]][g]["bitrate_auc"], results[arms[-1]][g]["bitrate_auc"]
+        row = f"{g:26s}" + "".join(f"{results[a][g]['auc']:12.4f}" for a in arm_names)
+        b0, b1 = results[arm_names[0]][g]["bitrate_auc"], results[arm_names[-1]][g]["bitrate_auc"]
         row += f"{b0:19.4f} -> {b1:.4f}" if b0 and b1 else ""
         print(row)
 
-    print(f"\n{'':26s}" + "".join(f"{a:>12s}" for a in arms))
+    print(f"\n{'':26s}" + "".join(f"{a:>12s}" for a in arm_names))
     for label, fn in (("mean AUC", np.mean), ("min AUC", min)):
-        print(f"{label:26s}" + "".join(
-            f"{fn([v['auc'] for k, v in results[a].items() if not k.startswith('_')]):12.4f}"
-            for a in arms))
-    print(f"{'mean bitrate-AUC':26s}" + "".join(
-        f"{np.mean([v['bitrate_auc'] for k, v in results[a].items() if not k.startswith('_') and v['bitrate_auc']]):12.4f}"
-        for a in arms))
-    print(f"{'real-video FPR':26s}" + "".join(f"{results[a]['_real_fpr']:12.4f}" for a in arms))
+        print(f"{label:26s}" + "".join(f"{fn(aucs_of(a)):12.4f}" for a in arm_names))
+    # Mean AND max bitrate-AUC: canonicalization requires bitrate to carry no generator information,
+    # and a mean near 0.5 can still hide one generator the profile failed to normalize. The max is
+    # the gating number for choosing a canonical profile.
+    for label, fn in (("mean bitrate-AUC", np.mean), ("max bitrate-AUC", max)):
+        print(f"{label:26s}" + "".join(f"{fn(brs_of(a)):12.4f}" for a in arm_names))
+    print(f"{'real-video FPR':26s}" + "".join(f"{results[a]['_real_fpr']:12.4f}" for a in arm_names))
+    print(f"{'transcode sec/clip':26s}" + "".join(
+        f"{results[a]['_transcode_sec_per_clip']:12.2f}" for a in arm_names))
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    out = OUT_DIR / f"compression_h{args.height}_seed{args.seed}.json"
-    out.write_text(json.dumps({"crfs": args.crfs, "height": args.height,
+    tag = args.tag or (f"profiles_seed{args.seed}" if args.profiles else f"h{args.height}_seed{args.seed}")
+    out = OUT_DIR / f"compression_{tag}.json"
+    out.write_text(json.dumps({"arms": [{"name": n, "height": h, "crf": c, "bitrate": b}
+                                        for n, h, c, b in arms],
+                               "crfs": args.crfs, "height": args.height, "profiles": args.profiles,
+                               "pre_mangle": args.pre_mangle, "rgb_cache": args.rgb_cache,
                                "per_generator": args.per_generator, "n_real": len(real_paths),
                                "threshold": threshold, "results": results}, indent=2))
     print(f"\nwrote {out}")

@@ -1,0 +1,249 @@
+{
+  "arms": [
+    {
+      "name": "original",
+      "height": null,
+      "crf": null,
+      "bitrate": null
+    },
+    {
+      "name": "h720_b8M",
+      "height": 720,
+      "crf": null,
+      "bitrate": "8M"
+    }
+  ],
+  "crfs": [
+    28,
+    38
+  ],
+  "height": 360,
+  "profiles": [
+    "720:b8M"
+  ],
+  "pre_mangle": "360:28",
+  "rgb_cache": "results/canonical/indist_h720_b8M_rgb.npz",
+  "per_generator": 40,
+  "n_real": 150,
+  "threshold": 0.7958744672342175,
+  "results": {
+    "original": {
+      "Sora2-it2v": {
+        "auc": 0.6295000000000001,
+        "tpr_at_threshold": 0.075,
+        "bitrate_auc": 0.14166666666666666,
+        "n": 40
+      },
+      "Sora2-it2v-nowatermark": {
+        "auc": 0.6221666666666666,
+        "tpr_at_threshold": 0.075,
+        "bitrate_auc": 0.153,
+        "n": 40
+      },
+      "Sora2-t2v": {
+        "auc": 0.788,
+        "tpr_at_threshold": 0.175,
+        "bitrate_auc": 0.12233333333333332,
+        "n": 40
+      },
+      "alpha": {
+        "auc": 0.9663333333333333,
+        "tpr_at_threshold": 0.625,
+        "bitrate_auc": 0.6836666666666668,
+        "n": 40
+      },
+      "hunyuan": {
+        "auc": 0.9345000000000001,
+        "tpr_at_threshold": 0.45,
+        "bitrate_auc": 0.5676666666666665,
+        "n": 40
+      },
+      "kling-v2.1-master": {
+        "auc": 0.9339999999999999,
+        "tpr_at_threshold": 0.625,
+        "bitrate_auc": 0.6056666666666667,
+        "n": 40
+      },
+      "marey": {
+        "auc": 0.9535,
+        "tpr_at_threshold": 0.65,
+        "bitrate_auc": 0.5616666666666666,
+        "n": 40
+      },
+      "mochi-1": {
+        "auc": 0.9106666666666667,
+        "tpr_at_threshold": 0.65,
+        "bitrate_auc": 0.6148333333333333,
+        "n": 40
+      },
+      "pika": {
+        "auc": 0.8896666666666667,
+        "tpr_at_threshold": 0.325,
+        "bitrate_auc": 0.6705,
+        "n": 40
+      },
+      "pika2.2": {
+        "auc": 0.9185,
+        "tpr_at_threshold": 0.625,
+        "bitrate_auc": 0.7313333333333332,
+        "n": 40
+      },
+      "ray2": {
+        "auc": 0.889,
+        "tpr_at_threshold": 0.375,
+        "bitrate_auc": 0.589,
+        "n": 40
+      },
+      "seedance-1-pro": {
+        "auc": 0.8746666666666666,
+        "tpr_at_threshold": 0.375,
+        "bitrate_auc": 0.6741666666666667,
+        "n": 40
+      },
+      "sora": {
+        "auc": 0.9408333333333333,
+        "tpr_at_threshold": 0.55,
+        "bitrate_auc": 0.7391666666666666,
+        "n": 40
+      },
+      "veo2": {
+        "auc": 0.9201666666666667,
+        "tpr_at_threshold": 0.45,
+        "bitrate_auc": 0.7471666666666666,
+        "n": 40
+      },
+      "veo3": {
+        "auc": 0.9351666666666667,
+        "tpr_at_threshold": 0.65,
+        "bitrate_auc": 0.5416666666666667,
+        "n": 40
+      },
+      "veo31": {
+        "auc": 0.9573333333333334,
+        "tpr_at_threshold": 0.725,
+        "bitrate_auc": 0.7763333333333333,
+        "n": 40
+      },
+      "wan2.1": {
+        "auc": 0.967,
+        "tpr_at_threshold": 0.8,
+        "bitrate_auc": 0.5166666666666666,
+        "n": 40
+      },
+      "_real_fpr": 0.02666666666666667,
+      "_height": null,
+      "_crf": null,
+      "_bitrate": null,
+      "_transcode_sec_per_clip": 0.0
+    },
+    "h720_b8M": {
+      "Sora2-it2v": {
+        "auc": 0.6801666666666667,
+        "tpr_at_threshold": 0.05,
+        "bitrate_auc": 0.1995,
+        "n": 40
+      },
+      "Sora2-it2v-nowatermark": {
+        "auc": 0.6408333333333333,
+        "tpr_at_threshold": 0.15,
+        "bitrate_auc": 0.1555,
+        "n": 40
+      },
+      "Sora2-t2v": {
+        "auc": 0.8043333333333333,
+        "tpr_at_threshold": 0.15,
+        "bitrate_auc": 0.18083333333333335,
+        "n": 40
+      },
+      "alpha": {
+        "auc": 0.9561666666666666,
+        "tpr_at_threshold": 0.675,
+        "bitrate_auc": 0.5605,
+        "n": 40
+      },
+      "hunyuan": {
+        "auc": 0.9285,
+        "tpr_at_threshold": 0.5,
+        "bitrate_auc": 0.33616666666666667,
+        "n": 40
+      },
+      "kling-v2.1-master": {
+        "auc": 0.9353333333333333,
+        "tpr_at_threshold": 0.6,
+        "bitrate_auc": 0.4181666666666666,
+        "n": 40
+      },
+      "marey": {
+        "auc": 0.9463333333333332,
+        "tpr_at_threshold": 0.65,
+        "bitrate_auc": 0.3471666666666667,
+        "n": 40
+      },
+      "mochi-1": {
+        "auc": 0.9074999999999999,
+        "tpr_at_threshold": 0.625,
+        "bitrate_auc": 0.38883333333333336,
+        "n": 40
+      },
+      "pika": {
+        "auc": 0.8663333333333334,
+        "tpr_at_threshold": 0.3,
+        "bitrate_auc": 0.5496666666666666,
+        "n": 40
+      },
+      "pika2.2": {
+        "auc": 0.91,
+        "tpr_at_threshold": 0.6,
+        "bitrate_auc": 0.3975,
+        "n": 40
+      },
+      "ray2": {
+        "auc": 0.8799999999999999,
+        "tpr_at_threshold": 0.35,
+        "bitrate_auc": 0.4659999999999999,
+        "n": 40
+      },
+      "seedance-1-pro": {
+        "auc": 0.8696666666666667,
+        "tpr_at_threshold": 0.4,
+        "bitrate_auc": 0.4435,
+        "n": 40
+      },
+      "sora": {
+        "auc": 0.9346666666666668,
+        "tpr_at_threshold": 0.575,
+        "bitrate_auc": 0.6226666666666667,
+        "n": 40
+      },
+      "veo2": {
+        "auc": 0.91,
+        "tpr_at_threshold": 0.425,
+        "bitrate_auc": 0.5173333333333334,
+        "n": 40
+      },
+      "veo3": {
+        "auc": 0.9336666666666666,
+        "tpr_at_threshold": 0.65,
+        "bitrate_auc": 0.359,
+        "n": 40
+      },
+      "veo31": {
+        "auc": 0.9495,
+        "tpr_at_threshold": 0.7,
+        "bitrate_auc": 0.5035000000000001,
+        "n": 40
+      },
+      "wan2.1": {
+        "auc": 0.9676666666666667,
+        "tpr_at_threshold": 0.75,
+        "bitrate_auc": 0.32,
+        "n": 40
+      },
+      "_real_fpr": 0.02666666666666667,
+      "_height": 720,
+      "_crf": null,
+      "_bitrate": "8M",
+      "_transcode_sec_per_clip": 0.24984417593622782
+    }
+  }
+}

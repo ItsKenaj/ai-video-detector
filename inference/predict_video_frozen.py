@@ -38,6 +38,7 @@ import numpy as np
 import torch
 from PIL import Image
 
+from preprocessing.extract_canonical_features import transcode
 from preprocessing.extract_sequences import plan_video, extract_one
 from training.frozen_encoder_probe import build_encoder, DEVICE
 
@@ -67,6 +68,9 @@ class FrozenDetector:
         # Threshold defaults to 0.5 only for artifacts that predate threshold selection. Anything
         # built by export_frozen_artifact always carries an explicitly chosen one.
         self.threshold = float(self.manifest.get("threshold", 0.5))
+        # Input canonicalization. Absent for artifacts built before 2026-08-19, which then behave
+        # exactly as they always did -- same fallback pattern as the threshold default above.
+        self.canonical = self.manifest.get("canonical_profile")
         # Isotonic calibrator stored as interpolation knots rather than a pickle -- no sklearn
         # import at serving time and no version coupling to whatever fitted it.
         cal = self.dir / "calibrator.npz"
@@ -102,7 +106,38 @@ class FrozenDetector:
         return vec
 
     def score_video(self, video_path):
-        """Return (score, info) or (None, reason) if the clip cannot supply seq_len frames."""
+        """Return (score, info) or (None, reason) if the clip cannot be scored.
+
+        If the artifact declares a canonical profile, the input is RE-ENCODED to it first. This is
+        not cosmetic: compression shifts the whole score distribution downward, so measured on
+        re-encoded video the mean AUC falls only 3.7 points while TPR at a threshold chosen on
+        pristine video falls 40 (see training/compression_robustness.py). The threshold is only
+        meaningful at the encoding it was derived on, and an upload's encoding history is unknown
+        and unknowable -- it has been through the platform it came from, the browser, and us.
+        Normalising every input to one profile makes the serving encoding match the encoding the
+        threshold and calibrator were fitted on, by construction, whatever arrived.
+        """
+        canon_tmp = None
+        if self.canonical:
+            c = self.canonical
+            canon_tmp = Path(tempfile.mkdtemp(prefix="canon_in_")) / "canon.mp4"
+            if not transcode(video_path, canon_tmp, c.get("crf"), c["height"], c.get("bitrate"),
+                             c.get("preset", "ultrafast"), c.get("threads", 1)):
+                shutil.rmtree(canon_tmp.parent, ignore_errors=True)
+                # Deliberately an error, not a fall back to the original file: scoring an
+                # untranscoded input against a threshold derived on transcoded video is precisely
+                # the bug this canonicalization exists to remove.
+                return None, "could not re-encode input to the canonical profile"
+            video_path = canon_tmp
+
+        try:
+            return self._score_canonical(video_path)
+        finally:
+            if canon_tmp is not None:
+                shutil.rmtree(canon_tmp.parent, ignore_errors=True)
+
+    def _score_canonical(self, video_path):
+        """Score a file that is ALREADY at the canonical encoding (or an artifact without one)."""
         plan = plan_video(video_path, self.seq_len, self.target_fps)
         if plan is None:
             # A clip shorter than seq_len frames cannot be scored at all. Returning None rather
