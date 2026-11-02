@@ -38,12 +38,9 @@ from sklearn.metrics import roc_auc_score, accuracy_score
 from tqdm import tqdm
 
 from training.cross_generator_experiment import load_manifest, get_videos_by_generator
-
-DEVICE = (
-    "cuda" if torch.cuda.is_available()
-    else "mps" if torch.backends.mps.is_available()
-    else "cpu"
-)
+# Re-exported, not defined here: serving imports these too, and this module pulls in sklearn and
+# the whole training tree. See inference/encoder.py for why that mattered.
+from inference.encoder import build_encoder, DEVICE  # noqa: F401
 
 # One candidate and two controls. Our baseline is efficientnet_b0 trained end-to-end, so a win
 # for vit_b_16_swag alone would be confounded three ways (freezing vs architecture vs pretraining
@@ -69,35 +66,6 @@ DEVICE = (
 # Note one variable this set does NOT hold constant: frozen encoders take 3-channel RGB, while the
 # baseline takes our 5-channel stack. Probe 2 (cross-generator --rgb-only) supplies that corner.
 ENCODERS = ("vit_b_16_swag", "vit_b_16_in1k", "efficientnet_b0_in1k")
-
-
-def build_encoder(name):
-    """Return (frozen feature extractor, preprocessing transform, feature dim)."""
-    import torchvision.models as tvm
-
-    if name == "vit_b_16_swag":
-        w = tvm.ViT_B_16_Weights.IMAGENET1K_SWAG_LINEAR_V1
-        model = tvm.vit_b_16(weights=w)
-        model.heads = torch.nn.Identity()
-        dim = 768
-    elif name == "vit_b_16_in1k":
-        w = tvm.ViT_B_16_Weights.IMAGENET1K_V1
-        model = tvm.vit_b_16(weights=w)
-        model.heads = torch.nn.Identity()
-        dim = 768
-    elif name == "efficientnet_b0_in1k":
-        # Same architecture as the trained baseline, so this arm isolates freezing alone.
-        w = tvm.EfficientNet_B0_Weights.IMAGENET1K_V1
-        model = tvm.efficientnet_b0(weights=w)
-        model.classifier = torch.nn.Identity()
-        dim = 1280
-    else:
-        raise ValueError(name)
-
-    model.eval().to(DEVICE)
-    for p in model.parameters():
-        p.requires_grad = False
-    return model, w.transforms(), dim
 
 
 def extract_features(encoder_name, manifest, cache_path, batch_size=32):

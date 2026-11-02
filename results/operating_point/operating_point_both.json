@@ -7,6 +7,9 @@
     2024,
     31337
   ],
+  "rgb_cache": "results/temporal_probe/features_seq_rgb.npz",
+  "diff_cache": "results/temporal_probe/features_seq_diff_a10.npz",
+  "frontier_cache": "results/frontier_eval/features_frontier.npz",
   "target_fprs": [
     0.01,
     0.05,

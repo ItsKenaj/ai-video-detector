@@ -76,10 +76,9 @@ from pathlib import Path
 import numpy as np
 import torch
 from PIL import Image
-from tqdm import tqdm
 
 from preprocessing.extract_sequences import plan_video, extract_one
-from training.frozen_encoder_probe import build_encoder, DEVICE
+from inference.encoder import build_encoder, DEVICE
 
 EVAL_ROOT = Path("data/eval_frontier/videos")
 SEQ_MANIFEST = Path("data/features_seq/sequence_manifest.json")
@@ -224,6 +223,11 @@ def extract_set(jobs, out_paths, crf, height, concat, rate=None):
     work = Path(tempfile.mkdtemp(prefix="canon_work_"))
     skipped = 0
     try:
+        # Imported here rather than at module level: `transcode` above is on the serving path
+        # (inference/predict_video_frozen.py), and serving should not pull a progress-bar
+        # dependency it never uses. Same reason build_encoder moved to inference/encoder.py.
+        from tqdm import tqdm
+
         for i, (key, (src, rng)) in enumerate(tqdm(todo, desc="canonical", ncols=80), 1):
             out = clip_features(encoder, tf, Path(src), rng, crf, height, work, rate)
             if out is None:
