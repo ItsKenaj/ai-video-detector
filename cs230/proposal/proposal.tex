@@ -1,0 +1,232 @@
+\documentclass[11pt,letterpaper]{article}
+
+% ============================================================================
+% CS 230 Project Proposal -- Kenaj Washington
+% Baseline: CS 229 project, commit e1d6f45 (2025-12-09)
+% Preliminary work: commits a4679a3..d004596 (2026-07-20 .. 2026-08-03)
+% ============================================================================
+
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\titlespacing*{\section}{0pt}{1.6ex plus 0.4ex minus 0.2ex}{0.8ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus 0.3ex minus 0.2ex}{0.6ex}
+\setlength{\parskip}{0.25em}
+\setlength{\parindent}{0pt}
+\setlist{nosep,leftmargin=1.4em}
+
+\title{\textbf{Beyond Spatial Artifacts: Temporal Models on Frozen Encoders
+for Detecting AI-Generated Video from Unseen Generators}\\[0.4em]
+\large (Computer Vision)}
+\author{Kenaj Washington\\
+\texttt{kkenajj@stanford.edu}}
+\date{}
+
+\begin{document}
+\maketitle
+
+% ============================================================================
+\section{Problem Description}
+% ============================================================================
+
+Given a short video clip, we want to decide whether it was captured by a camera or produced by a text/image-to-video generator. The setting that matters in practice is not the generators a detector was trained on, but the next one: a detector deployed today will mostly be asked about clips from models it has never seen.
+
+This project builds on my CS 229 project from Fall 2025 (repository commit \texttt{e1d6f45}, 2025-12-09), which we use as the benchmark and starting point. That model fed RGB frames stacked with FFT-magnitude and high-frequency residual maps into a 5-channel ResNet-18~\cite{resnet}, motivated by frequency-domain forensics on GAN images~\cite{durall}, and reported 0.979 video-level AUC. The goal for CS 230 is to explore what the field has learned about video-detector architectures since then, test those ideas against that benchmark under an evaluation that actually measures generalization, and find out which architectural choices hold up on generators held out of training.
+
+% ============================================================================
+\section{Starting Point and Preliminary Work}
+% ============================================================================
+
+\textbf{Benchmark (CS 229, Dec 2025).} 5-channel ResNet-18, early (channel-level) fusion, $\sim$200 videos: 100 Kinetics clips and $\sim$100 DeepAction clips labeled as 7 generators. Frame-level BCE training, mean-pooled sigmoid scores per video. Reported test AUC 0.979 / accuracy 0.903. RGB-only reached 0.842, and adding optical flow \emph{lowered} AUC to 0.950 (unlike AIGVDet~\cite{aigvdet}, which fuses flow at the decision level).
+
+\textbf{Preliminary work (Summer 2026).} I continued the project over the summer (commits \texttt{a4679a3}--\texttt{d004596}, July 20 -- August 3, 2026). The headline number did not survive a careful audit, and most of the summer went into finding out why:
+
+\begin{itemize}
+    \item \textbf{The 0.979 was an in-distribution number.} The split script divided each generator's videos 70/15/15, so every generator appeared in train, val, and test. The metric measured ``held-out clips from familiar generators,'' never ``unfamiliar generators.'' A clip from an outside generator came back as a false negative, which is what started the audit.
+    \item \textbf{Pipeline errors.} One of the seven ``generators'' (Pexels) is real stock footage and was mislabeled; splits were not stratified by generator; and the flow branch had resize and normalization bugs. Fixing these on the same data dropped AUC to 0.938.
+    \item \textbf{Scale and a real metric.} Expanded to 2,393 videos (1,193 real; 1,200 synthetic, 75 from each of 16 generators) and built a 16-fold leave-one-generator-out (LOGO) harness. The best trained 5-channel model (EfficientNet-B0) scored 0.9625 in-distribution (mean of 3 seeds) but \textbf{0.8615} LOGO (one seed per fold), with a range of 0.53--0.99 and two generators (Latte, Veo) near chance.
+    \item \textbf{The founding premise did not hold.} Under LOGO, dropping the FFT and residual channels made no significant difference (paired $p = 0.64$ over 16 folds); on Veo, removing them \emph{helped} by 0.25 AUC.
+    \item \textbf{Representation mattered more than architecture.} A logistic regression on \emph{frozen} ViT-B/16 SWAG features beat the trained pipeline on both axes (0.9716 in-distribution, \textbf{0.9392} LOGO). Single-variable controls attribute most of the gain to the encoder's pretraining data ($+6.5$), not to freezing ($-1.2$) or the ViT architecture ($+2.4$).
+    \item \textbf{More generators is not a fix.} Training on more generators raised the average held-out AUC (0.52 $\rightarrow$ 0.76 from 1 to 12 generators), but the gains tracked whether a held-out generator had a close relative in training. Latte, which has none, stayed at or below chance throughout.
+\end{itemize}
+
+None of the summer models are temporal. Every result above scores frames independently and averages them. That is the gap this project targets.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llcc}
+\toprule
+Model & Data & In-dist.\ AUC & LOGO AUC (mean / min) \\
+\midrule
+CS 229 benchmark: ResNet-18, 5-ch & 200 vids, pre-fix & 0.979 & not measured \\
+ResNet-18, 5-ch (3 seeds) & 2,393 vids, 16 gens & 0.939 & to run (by Oct 27) \\
+EfficientNet-B0, 5-ch (3 seeds) & 2,393 vids, 16 gens & 0.963 & 0.862 / 0.526 \\
+Frozen ViT-B/16 SWAG + LR & 2,393 vids, 16 gens & \textbf{0.972} & \textbf{0.939} / 0.663 \\
+\bottomrule
+\end{tabular}
+\caption{Benchmark and preliminary results. LOGO = 16-fold leave-one-generator-out. In-distribution AUCs for the trained models are 3-seed means; LOGO numbers are one seed per fold. The CS 229 benchmark will be re-run under LOGO on the expanded dataset by Oct 27 so all rows are comparable.}
+\label{tab:prelim}
+\end{table}
+
+% ============================================================================
+\section{Challenges}
+% ============================================================================
+
+\textbf{Shortcuts look like success.} The literature and our own results agree that learned spatial artifacts are generator-specific. A detector can score near-perfectly in-distribution and at chance on a new generator. Spatiotemporal networks are not immune: DeCoF~\cite{decof} argues that I3D, SlowFast, and ViT-based video classifiers lean heavily on spatial artifacts, effectively reducing detection to a per-frame problem.
+
+\textbf{Encoding confounds.} Real and synthetic sources differ in duration, frame rate, and bitrate. Frame count alone predicts the label at 0.9466 AUC in our data, and short generators run at 7--8~fps versus $\sim$29~fps for real clips. A temporal model that sees variable-length or variable-rate input can learn clip length instead of motion, a failure mode documented for motion-based detectors~\cite{shortcut}.
+
+\textbf{Short clips.} Several generators produce only $\sim$16 frames total, which caps how long a temporal window can be without dropping exactly the generators we already handle worst.
+
+\textbf{Variance.} Which generator is held out moves AUC 10--50$\times$ more than which seed is used, and seed variance itself is architecture-specific (0.3--1.7 AUC points). Comparisons need matched seeds and paired tests.
+
+% ============================================================================
+\section{Dataset}
+% ============================================================================
+
+\begin{itemize}
+    \item \textbf{Real (1,193):} Kinetics~\cite{kinetics} human-action clips (via \texttt{nateraw/kinetics}) and 75 Pexels stock clips.
+    \item \textbf{Synthetic (1,200; 75 per generator):} DeepAction v1~\cite{deepaction} (BDAnimateDiffLightning, CogVideoX-5B, RunwayML, Stable Diffusion, Veo, VideoPoet); VidProM~\cite{vidprom} (ModelScope, Pika, Text2Video-Zero, VideoCrafter2, OpenSora); GenVideo-100K~\cite{demamba} (Latte, SVD, ZeroScope, SEINE, DynamiCrafter).
+    \item \textbf{External held-out set (eval only):} a 66-clip Kaggle set (Runway, Kling, Sora vs.\ real). Its real clips average $\sim$13$\times$ the file size of its AI clips, so it is reported raw and after transcoding real clips to the AI clips' bitrate profile.
+\end{itemize}
+
+% ============================================================================
+\section{Preprocessing}
+% ============================================================================
+
+The CS 229 pipeline kept every 10th frame. That makes true frame-to-frame differences impossible to compute, and MPF-Net~\cite{mpfnet} identifies exactly this choice as counterproductive. We instead use \emph{micro-sequential sampling}: a contiguous run of $L = 8$ frames per video, taken at stride $\mathrm{round}(\text{fps}/8)$ so that the window covers $\sim$1~s of wall-clock time for both classes (median 0.93~s real, 0.88~s synthetic), from a random start offset recorded per video. Fixed $L$ keeps clip length from leaking into the label. This sequence set (2,390 videos) has been extracted but no model consumes it yet. We will ablate $L = 16$, noting that it excludes 83 short-generator clips versus 8 at $L = 8$.
+
+% ============================================================================
+\section{Learning Method}
+% ============================================================================
+
+We hold the frozen-encoder recipe from the preliminary work fixed and ask what a \emph{temporal} model adds on top of it. Candidates, in order of expected value:
+
+\begin{enumerate}
+    \item \textbf{Benchmark:} CS 229 5-channel ResNet-18 with early fusion, retrained on the expanded data.
+    \item \textbf{Frame-level probe:} frozen ViT-B/16~\cite{vit} with SWAG weights~\cite{swag} + logistic regression, mean-pooled (current best, no temporal modeling).
+    \item \textbf{Frozen encoder + temporal transformer:} per-frame frozen embeddings $\rightarrow$ 2-layer transformer with a learnable \texttt{[CLS]} token and positional encoding $\rightarrow$ MLP, trained with video-level BCE (after DeCoF~\cite{decof}). Tests whether inter-frame consistency in a semantic feature space carries signal the probe misses.
+    \item \textbf{Two-branch local/global fusion:} the transformer above as the global branch, plus a local branch on consecutive-frame residuals, fused with learned channel attention (after He et al.~\cite{he2024temporal}). Their ablation found learned fusion worth $\sim$3 points over concatenation.
+    \item \textbf{Encoder scaling:} swap SWAG for CLIP ViT-L/14~\cite{clip} in the best design, since pretraining data was the dominant factor in the preliminary work.
+\end{enumerate}
+
+If time permits: NAMP-style~\cite{namp} amplified low-bit-plane patches, a cousin of our residual channel that does generalize in their results; and STALL~\cite{stall}, a training-free statistic, as a control for how much supervision actually contributes.
+
+% ============================================================================
+\section{Evaluation}
+% ============================================================================
+
+\textbf{Primary metric:} 16-fold LOGO video-level AUC, reported as the full per-generator distribution: mean, minimum, and the number of folds below 0.75. We will not report the mean alone, since it blends near-chance and near-perfect folds. \textbf{Secondary:} in-distribution AUC on the fixed 371-video test split, comparable to the benchmark.
+
+\textbf{Protocol:} at least 3 matched seeds per candidate and paired $t$-tests on per-fold differences against the benchmark and against the frame-level probe. A model ``wins'' only if it improves LOGO, not in-distribution AUC.
+
+\textbf{Shortcut checks:} (1) frame-scrambled input: a genuinely temporal model should degrade, as DeCoF predicts a disguised spatial model will not; (2) correlation between score and clip length/fps within each class; (3) robustness to H.264/H.265 re-encoding.
+
+\textbf{Error analysis:} per-generator breakdown with focus on Latte, Veo, and OpenSora (the hardest folds), and false-negative overlap across seeds, since earlier runs showed error \emph{counts} stable while error \emph{identities} churned.
+
+% ============================================================================
+\section*{Timeline}
+% ============================================================================
+
+\begin{itemize}
+    \item \textbf{Weeks 4--5 (Oct 14--27):} Re-run the CS 229 benchmark under LOGO; sequence data loader; candidate 3 (temporal transformer).
+    \item \textbf{Weeks 6--8 (Oct 28--Nov 10):} Candidate 4 (two-branch fusion); frame-scrambling and confound checks. \textbf{Milestone due Nov 10.}
+    \item \textbf{Weeks 8--9 (Nov 11--23):} Encoder scaling (CLIP ViT-L/14); $L = 16$ ablation.
+    \item \textbf{Week 11 (Nov 30--Dec 4):} Robustness and error analysis; \textbf{final report due Dec 4}; poster session Dec 9.
+\end{itemize}
+
+% ============================================================================
+\begin{thebibliography}{99}
+\footnotesize\setlength{\itemsep}{1pt}
+
+\bibitem{decof}
+L.~Ma et al.
+DeCoF: Detecting AI-generated video via frame consistency.
+\emph{arXiv:2402.02085}, 2024.
+
+\bibitem{he2024temporal}
+P.~He et al.
+Exposing AI-generated videos: A benchmark dataset and a local-and-global temporal defect based detection method.
+\emph{arXiv:2405.04133}, 2024.
+
+\bibitem{mpfnet}
+X.~He et al.
+MPF-Net: Hierarchical manifold deviation and micro-temporal fluctuations for AI-generated video detection.
+\emph{arXiv:2601.21408}, 2026.
+
+\bibitem{namp}
+R.~Cheng et al.
+Revealing artifacts via noise amplification for AI-generated video detection.
+\emph{arXiv:2606.16742}, 2026.
+
+\bibitem{stall}
+O.~Hayun et al.
+STALL: Training-free detection of generated videos via spatial-temporal likelihoods.
+\emph{arXiv:2603.15026}, 2026.
+
+\bibitem{demamba}
+H.~Chen et al.
+DeMamba: AI-generated video detection on million-scale GenVideo benchmark.
+\emph{arXiv:2405.19707}, 2024.
+
+\bibitem{aigvdet}
+J.~Bai et al.
+AI-generated video detection via spatio-temporal anomaly learning.
+In \emph{PRCV}, 2024. \emph{arXiv:2403.16638}.
+
+\bibitem{shortcut}
+J.~Michels et al.
+Dataset biases and shortcut learning in motion-based AI-generated video detection.
+\emph{arXiv:2607.00948}, 2026.
+
+\bibitem{swag}
+M.~Singh et al.
+Revisiting weakly supervised pre-training of visual perception models.
+In \emph{CVPR}, 2022.
+
+\bibitem{clip}
+A.~Radford et al.
+Learning transferable visual models from natural language supervision.
+In \emph{ICML}, 2021.
+
+\bibitem{vit}
+A.~Dosovitskiy et al.
+An image is worth 16x16 words: Transformers for image recognition at scale.
+In \emph{ICLR}, 2021.
+
+\bibitem{resnet}
+K.~He, X.~Zhang, S.~Ren, and J.~Sun.
+Deep residual learning for image recognition.
+In \emph{CVPR}, 2016.
+
+\bibitem{durall}
+R.~Durall, M.~Keuper, and J.~Keuper.
+Watch your up-convolution: CNN based generative deep neural networks are failing to reproduce spectral distributions.
+In \emph{CVPR}, 2020.
+
+\bibitem{kinetics}
+W.~Kay et al.
+The Kinetics human action video dataset.
+\emph{arXiv:1705.06950}, 2017.
+
+\bibitem{deepaction}
+M.~Bohacek and H.~Farid.
+Human action CLIPS: Detecting AI-generated human motion.
+\emph{arXiv:2412.00526}, 2024.
+
+\bibitem{vidprom}
+W.~Wang and Y.~Yang.
+VidProM: A million-scale real prompt-gallery dataset for text-to-video diffusion models.
+In \emph{NeurIPS Datasets and Benchmarks}, 2024.
+
+\end{thebibliography}
+
+\end{document}
