@@ -29,8 +29,11 @@ Usage:
 """
 
 import argparse
+import base64
+import io
 import json
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -40,7 +43,7 @@ from PIL import Image
 
 from preprocessing.extract_canonical_features import transcode
 from preprocessing.extract_sequences import plan_video, extract_one
-from training.frozen_encoder_probe import build_encoder, DEVICE
+from inference.encoder import build_encoder, DEVICE
 
 
 def confidence_band(p):
@@ -53,6 +56,77 @@ def confidence_band(p):
     """
     c = max(p, 1.0 - p)          # confidence in whichever verdict was reached
     return "high" if c >= 0.90 else "moderate" if c >= 0.70 else "low"
+
+
+def probe_input(path):
+    """Describe the upload's own encoding, BEFORE canonicalization rewrites it.
+
+    Measured motivation: video that was already compressed before it reached us is detected 13-28
+    points less often (the severity curve in training/compression_robustness.py --pre-mangle), and
+    re-encoding cannot undo it -- mangle->canon recovers 0.4824 -> 0.4794 mean TPR, i.e. nothing.
+    So input quality genuinely changes what a verdict is worth, and a user deserves to see the one
+    piece of it we can observe.
+
+    What we can observe is only the *current* encoding, never the encode history. A pristine-looking
+    file may have been re-encoded at high quality; a low-bitrate file may be a cheap original. The
+    bucket below is therefore a metadata HEURISTIC and is labelled as one everywhere it surfaces --
+    it is not a measured predictor of this clip's accuracy, and no TPR number is attached to it.
+    """
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0",
+             "-show_entries", "stream=height,width,avg_frame_rate:format=bit_rate,duration",
+             "-of", "json", str(path)],
+            capture_output=True, text=True, timeout=30)
+        d = json.loads(out.stdout or "{}")
+    except Exception:
+        return None
+    stream = (d.get("streams") or [{}])[0]
+    fmt = d.get("format") or {}
+
+    def num(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    height, width = num(stream.get("height")), num(stream.get("width"))
+    bitrate, duration = num(fmt.get("bit_rate")), num(fmt.get("duration"))
+    if not height or not width:
+        return None
+
+    # Bits per pixel per second normalises bitrate against frame size, so a 4K clip and a 480p clip
+    # are comparable. The cut points are round numbers chosen to separate obviously-heavy from
+    # obviously-light encodes; they are not fitted to anything and must not be presented as if they
+    # were. Everything below the canonical profile's own ~0.58 bpps gets flagged, since that is the
+    # encoding the threshold was derived at.
+    bpps = bitrate / (width * height) if bitrate else None
+    if bpps is None:
+        bucket, note = "unknown", "Could not read this file's bitrate."
+    elif bpps >= 0.30:
+        bucket, note = "high", "This file is encoded at a high bitrate for its frame size."
+    elif bpps >= 0.10:
+        bucket, note = "moderate", "This file's bitrate suggests it has been compressed at least once."
+    else:
+        bucket, note = "low", "This file is heavily compressed for its frame size."
+    return {"width": int(width), "height": int(height), "bitrate_bps": bitrate,
+            "duration_s": duration, "bits_per_pixel_second": bpps,
+            "quality_bucket": bucket, "quality_note": note,
+            "basis": "file metadata heuristic, not a measured accuracy predictor"}
+
+
+def thumb_data_uri(img, width=320, quality=72):
+    """Downscale a PIL image to a base64 JPEG data URI for display.
+
+    Only the *presentation* is reduced -- the encoder already saw the full-resolution original.
+    320px is wide enough to read motion structure in a difference frame and small enough that
+    fifteen of them do not dominate the response.
+    """
+    w, h = img.size
+    small = img.resize((width, max(1, round(h * width / w))), Image.BILINEAR) if w > width else img
+    buf = io.BytesIO()
+    small.save(buf, format="JPEG", quality=quality)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 class FrozenDetector:
@@ -94,19 +168,30 @@ class FrozenDetector:
         with torch.no_grad():
             return self.encoder(batch.to(DEVICE)).cpu().numpy()
 
-    def features(self, frame_paths):
-        """Video-level feature vector, matching training_fit's aggregation exactly."""
+    def features(self, frame_paths, capture=None):
+        """Video-level feature vector, matching training_fit's aggregation exactly.
+
+        `capture`, when a dict is passed, is filled with the exact PIL images that were fed to
+        the encoder. The UI shows these, so what a user looks at is literally the model's input
+        rather than a second rendering of it that could drift from what was scored.
+        """
         imgs = [Image.open(p).convert("RGB") for p in frame_paths]
         vec = self._encode(imgs).mean(0)
+        diffs = []
         if self.config == "both":
             arrs = [np.asarray(im, dtype=np.float32) for im in imgs]
             diffs = [Image.fromarray(np.clip(self.alpha * (b - a) + 128.0, 0, 255).astype(np.uint8))
                      for a, b in zip(arrs, arrs[1:])]
             vec = np.concatenate([vec, self._encode(diffs).mean(0)])
+        if capture is not None:
+            capture["rgb"], capture["diff"] = imgs, diffs
         return vec
 
-    def score_video(self, video_path):
+    def score_video(self, video_path, with_preview=False):
         """Return (score, info) or (None, reason) if the clip cannot be scored.
+
+        `with_preview` additionally returns the eight frames and seven inter-frame differences
+        the model actually read, as data URIs. Off by default so batch scoring stays lean.
 
         If the artifact declares a canonical profile, the input is RE-ENCODED to it first. This is
         not cosmetic: compression shifts the whole score distribution downward, so measured on
@@ -117,6 +202,10 @@ class FrozenDetector:
         Normalising every input to one profile makes the serving encoding match the encoding the
         threshold and calibrator were fitted on, by construction, whatever arrived.
         """
+        # Probe BEFORE canonicalization: afterwards every file reports the canonical profile's own
+        # 720p/8M, which says nothing about what arrived.
+        input_quality = probe_input(video_path)
+
         canon_tmp = None
         if self.canonical:
             c = self.canonical
@@ -131,12 +220,15 @@ class FrozenDetector:
             video_path = canon_tmp
 
         try:
-            return self._score_canonical(video_path)
+            score, info = self._score_canonical(video_path, with_preview=with_preview)
+            if score is not None:
+                info["input_quality"] = input_quality
+            return score, info
         finally:
             if canon_tmp is not None:
                 shutil.rmtree(canon_tmp.parent, ignore_errors=True)
 
-    def _score_canonical(self, video_path):
+    def _score_canonical(self, video_path, with_preview=False):
         """Score a file that is ALREADY at the canonical encoding (or an artifact without one)."""
         plan = plan_video(video_path, self.seq_len, self.target_fps)
         if plan is None:
@@ -156,7 +248,8 @@ class FrozenDetector:
             if meta is None:
                 return None, "frame extraction failed"
             frames = sorted(tmp.glob("frame_*.jpg"))
-            x = self.features(frames)
+            capture = {} if with_preview else None
+            x = self.features(frames, capture=capture)
             # Apply the persisted logistic regression by hand rather than reconstructing a sklearn
             # estimator -- keeps the artifact a plain npz with no pickle and no version coupling to
             # whatever sklearn built it. Verified to match predict_proba to 0.0 absolute difference.
@@ -166,7 +259,21 @@ class FrozenDetector:
             # probability. Isotonic is monotonic, so thresholding either one gives the same verdict;
             # doing it this way keeps the threshold in the units it was chosen in.
             calibrated = self.calibrate(raw)
+            preview = None
+            if capture:
+                # The amplified difference frames are the interesting half: alpha=10 around a
+                # 128 grey midpoint, so static regions sit flat grey and only motion shows.
+                # Difference frames are high-entropy noise, which JPEG encodes badly -- at the
+                # same settings they came out 3x the size of the RGB frames and dominated the
+                # response. They are also mostly flat grey, so they tolerate a lower quality
+                # setting without losing the motion structure that makes them worth showing.
+                preview = {
+                    "frames": [thumb_data_uri(i) for i in capture["rgb"]],
+                    "diffs": [thumb_data_uri(i, width=300, quality=55) for i in capture["diff"]],
+                    "diff_alpha": self.alpha,
+                }
             return raw, {"raw_score": raw, "calibrated_probability": calibrated,
+                         "preview": preview,
                          "is_ai": bool(raw > self.threshold),
                          "confidence_band": confidence_band(calibrated),
                          "threshold": self.threshold,
@@ -180,7 +287,7 @@ class FrozenDetector:
 def main():
     ap = argparse.ArgumentParser(description="Score videos with a frozen-encoder detector")
     ap.add_argument("videos", nargs="*", help="video files")
-    ap.add_argument("--artifact", default="artifacts/frozen_swag_v1")
+    ap.add_argument("--artifact", default="artifacts/frozen_swag_v2")
     ap.add_argument("--dir", help="score every .mp4 under this directory instead")
     ap.add_argument("--json", help="write per-video results here")
     args = ap.parse_args()

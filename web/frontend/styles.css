@@ -1,0 +1,400 @@
+/* AI Video Detector — instrument panel.
+ *
+ * DIRECTION: the chrome of video equipment — a grading suite, a broadcast monitor — rather than
+ * a minimal product page. Dense panels with titled headers, hairline inset rails, graticule
+ * marks on the chart, tabular figures everywhere. The subject is video, so the page borrows
+ * from the tools video people already use.
+ *
+ * The neutrals are deliberately WARM-shifted and fully desaturated (#141416, #e6e4e0) rather
+ * than the blue-black-plus-mint that this kind of page usually lands on. Signal colours come
+ * from broadcast test patterns: amber, cyan, magenta, with green reserved for graticule marks.
+ *
+ * ONE RULE WORTH STATING: there is no red anywhere, including on an AI-generated verdict. The
+ * model is wrong ~12% of the time on generators it has not seen, and ~60% confident when it is
+ * wrong. Red reads as an accusation; the measurement does not support one. Amber reads as
+ * "look closer", which is what the number actually means.
+ */
+
+:root {
+  --bg: #141416;           /* neutral near-black, no blue cast */
+  --panel: #1c1c20;
+  --panel-2: #232329;
+  --rail: #2d2d34;
+  --rail-lit: #3a3a43;
+  --text: #e6e4e0;         /* warm off-white, film rather than screen */
+  --dim: #918e89;
+  --dimmer: #615f5b;
+
+  --amber: #f0a92b;        /* flagged — AI-generated */
+  --cyan: #4fb8d8;         /* verified — real */
+  --magenta: #c76ba8;      /* the difference channel */
+  --green: #6fbe5e;        /* graticule / scope marks only */
+  --seen: #55545e;         /* generators already in training: context, not claim */
+
+  --chrome: "Saira Condensed", "Arial Narrow", sans-serif;
+  --ui: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ui);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ============================ status bar ============================ */
+
+.statusbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  flex-wrap: wrap;
+  background: var(--panel);
+  border-bottom: 1px solid var(--rail);
+  padding: 0.55rem 1.25rem;
+}
+.sb-id { display: flex; align-items: center; gap: 0.6rem; }
+.sb-dot {
+  width: 0.46rem; height: 0.46rem; background: var(--green);
+  box-shadow: 0 0 0 2px rgba(111, 190, 94, 0.18);
+}
+.sb-name {
+  font-family: var(--mono); font-size: 0.74rem; font-weight: 500;
+  letter-spacing: 0.06em; color: var(--text);
+}
+.sb-readout { display: flex; flex-wrap: wrap; gap: 0 1.4rem; margin: 0; }
+.sb-readout > div { display: flex; align-items: baseline; gap: 0.45rem; }
+.sb-readout dt {
+  font-family: var(--chrome); font-size: 0.7rem; font-weight: 600;
+  letter-spacing: 0.1em; color: var(--dimmer);
+}
+.sb-readout dd {
+  margin: 0; font-family: var(--mono); font-size: 0.74rem;
+  font-variant-numeric: tabular-nums; color: var(--text);
+}
+
+/* ============================ layout ============================ */
+
+.deck {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding-inline: 1.25rem;
+  padding-block: 1.5rem 4rem;
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(12, 1fr);
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--rail);
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.panel-intake { grid-column: 1 / span 5; }
+.panel-verdict { grid-column: 6 / -1; }
+/* Intake sits alone on its row until a verdict exists, so it should not be half-width then. */
+.panel-verdict[hidden] + * { }
+#app:not(.has-verdict) .panel-intake { grid-column: 1 / -1; }
+
+.panel-hd {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+  padding: 0.5rem 0.9rem;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--rail);
+}
+.panel-hd h2 {
+  margin: 0;
+  font-family: var(--chrome); font-size: 0.86rem; font-weight: 700;
+  letter-spacing: 0.13em; text-transform: uppercase; color: var(--text);
+}
+.hd-meta {
+  font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.05em;
+  color: var(--dimmer); text-align: right;
+}
+.panel-bd { padding: 1.1rem 0.9rem; }
+
+p { margin: 0; }
+
+/* ============================ intake ============================ */
+
+.drop {
+  border: 1px dashed var(--rail-lit);
+  background: var(--bg);
+  padding: 1.8rem 1rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.drop:hover, .drop.is-over { border-color: var(--cyan); background: var(--panel-2); }
+.drop:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.drop-mark { width: 3rem; height: 2rem; display: block; margin: 0 auto 0.75rem; }
+.drop-mark rect { fill: none; stroke: var(--rail-lit); stroke-width: 1; }
+.drop-mark path { fill: none; stroke: var(--rail-lit); stroke-width: 1.4; }
+.drop-mark .drop-arrow { stroke: var(--cyan); }
+.drop-line { font-family: var(--chrome); font-size: 1.05rem; font-weight: 600; letter-spacing: 0.03em; }
+.drop-sub { font-family: var(--mono); font-size: 0.68rem; color: var(--dimmer); margin-top: 0.3rem; }
+
+.intake-bar { display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap; margin-top: 0.95rem; }
+.fname { font-family: var(--mono); font-size: 0.72rem; color: var(--dim); overflow-wrap: anywhere; }
+.stage {
+  font-family: var(--mono); font-size: 0.68rem; color: var(--cyan);
+  letter-spacing: 0.04em;
+}
+
+.btn {
+  font-family: var(--chrome); font-size: 0.82rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  border: 1px solid var(--rail-lit); background: var(--panel-2); color: var(--text);
+  padding: 0.5rem 1.1rem; cursor: pointer;
+  transition: background 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+.btn-go { background: var(--cyan); border-color: var(--cyan); color: #10262e; }
+.btn-go:hover:not(:disabled) { background: #6ac8e4; border-color: #6ac8e4; }
+.btn:disabled { background: var(--panel-2); border-color: var(--rail); color: var(--dimmer); cursor: not-allowed; }
+.btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+.err {
+  font-family: var(--mono); font-size: 0.74rem; color: var(--amber);
+  border-left: 2px solid var(--amber); padding-left: 0.7rem; margin-top: 0.9rem;
+}
+
+/* ============================ verdict ============================ */
+
+.v-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.v-call {
+  font-family: var(--chrome); font-weight: 700;
+  font-size: clamp(1.6rem, 4vw, 2.3rem); letter-spacing: 0.01em; line-height: 1.05;
+}
+.is-ai .v-call { color: var(--amber); }
+.is-real .v-call { color: var(--cyan); }
+.v-band { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+.v-band b { color: var(--text); font-weight: 600; }
+
+/* A three-step bar, because the API returns a band and not a number — the shape should say
+   "one of three" rather than imply a continuous scale the model cannot support. */
+/* Capped width so it reads as a three-step meter rather than a rule under the heading. */
+.bandmeter { display: flex; gap: 2px; margin-top: 0.8rem; max-width: 13rem; }
+.bandmeter i { height: 4px; flex: 1; background: var(--rail); transform-origin: center bottom; }
+.is-ai .bandmeter i.on { background: var(--amber); }
+.is-real .bandmeter i.on { background: var(--cyan); }
+
+.v-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.9rem 1.2rem; margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--rail);
+}
+.vg-k { display: block; font-family: var(--chrome); font-size: 0.68rem; font-weight: 600;
+        letter-spacing: 0.12em; text-transform: uppercase; color: var(--dimmer); }
+.vg-v { font-family: var(--mono); font-size: 0.9rem; font-variant-numeric: tabular-nums; margin-top: 0.15rem; display: block; }
+
+.qnote {
+  margin-top: 1.1rem; padding: 0.8rem 0.9rem;
+  background: var(--bg); border-left: 2px solid var(--dimmer);
+  font-size: 0.9rem; color: var(--dim);
+}
+.qnote .basis {
+  display: block; font-family: var(--mono); font-size: 0.65rem;
+  color: var(--dimmer); margin-top: 0.5rem; letter-spacing: 0.03em;
+}
+
+/* ============================ evidence ============================ */
+
+.ev-intro { font-size: 0.93rem; color: var(--dim); max-width: 64ch; }
+.ev-intro strong { color: var(--text); font-weight: 600; }
+
+.ev-empty { margin-top: 1.1rem; }
+.ev-empty p { font-family: var(--mono); font-size: 0.7rem; color: var(--dimmer); margin-top: 0.6rem; }
+.ev-empty-strip {
+  height: 3.4rem; border: 1px solid var(--rail);
+  background:
+    repeating-linear-gradient(90deg, var(--panel-2) 0 calc(12.5% - 1px), var(--rail) calc(12.5% - 1px) 12.5%);
+}
+
+.viewer {
+  position: relative; margin-top: 1.1rem;
+  background: #000; border: 1px solid var(--rail);
+  display: flex; align-items: center; justify-content: center;
+  min-height: 10rem;
+}
+/* Capped well below the panel width: uploads are often portrait, and an uncapped image turned
+   the viewer into a very tall box with empty black on both sides. */
+.ev-img { max-width: 100%; max-height: 17rem; display: block; }
+.viewer-tag {
+  position: absolute; left: 0; top: 0;
+  background: rgba(20, 20, 22, 0.82); border-right: 1px solid var(--rail); border-bottom: 1px solid var(--rail);
+  font-family: var(--mono); font-size: 0.64rem; letter-spacing: 0.1em;
+  color: var(--text); padding: 0.25rem 0.55rem;
+}
+
+.transport {
+  display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap;
+  margin-top: 0.7rem; padding: 0.5rem 0.6rem;
+  background: var(--panel-2); border: 1px solid var(--rail);
+}
+.tp-modes { display: flex; }
+.tp-mode {
+  font-family: var(--mono); font-size: 0.64rem; letter-spacing: 0.1em;
+  background: var(--bg); color: var(--dim);
+  border: 1px solid var(--rail); padding: 0.28rem 0.6rem; cursor: pointer;
+}
+.tp-mode + .tp-mode { border-left: none; }
+.tp-mode.is-on { color: var(--bg); background: var(--magenta); border-color: var(--magenta); }
+.tp-mode[data-mode="frames"].is-on { background: var(--cyan); border-color: var(--cyan); }
+.tp-mode:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+
+.tp-btn {
+  width: 1.9rem; height: 1.9rem; flex: none;
+  background: var(--bg); border: 1px solid var(--rail); color: var(--text);
+  display: grid; place-items: center; cursor: pointer; padding: 0;
+}
+.tp-btn svg { width: 0.7rem; height: 0.7rem; }
+.tp-btn path { fill: currentColor; }
+.tp-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+.tp-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+
+.tp-track {
+  position: relative; flex: 1 1 10rem; min-width: 8rem; height: 1.9rem;
+  background: var(--bg); border: 1px solid var(--rail); cursor: pointer;
+}
+.tp-track:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.tp-ticks { position: absolute; inset: 0; display: flex; }
+.tp-ticks i { flex: 1; border-right: 1px solid var(--rail); }
+.tp-ticks i:last-child { border-right: none; }
+.tp-head {
+  position: absolute; top: 0; bottom: 0; width: 2px; background: var(--amber);
+  left: 0; pointer-events: none;
+}
+.tp-count { font-family: var(--mono); font-size: 0.68rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+.strip { display: grid; grid-auto-flow: column; gap: 2px; margin-top: 0.6rem; overflow-x: auto; }
+.strip button {
+  padding: 0; border: 1px solid var(--rail); background: #000; cursor: pointer;
+  width: 5.2rem; flex: none; line-height: 0;
+}
+.strip button.is-on { border-color: var(--amber); }
+.strip button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.strip img { width: 100%; height: auto; display: block; opacity: 0.62; transition: opacity 140ms ease; }
+.strip button.is-on img, .strip button:hover img { opacity: 1; }
+
+/* ============================ scope ============================ */
+
+.scope-copy { font-size: 0.93rem; color: var(--dim); max-width: 66ch; }
+.scope-copy em { color: var(--text); font-style: normal; font-weight: 600; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 1.1rem; margin-top: 1rem; }
+.legend span {
+  display: flex; align-items: center; gap: 0.4rem;
+  font-family: var(--chrome); font-size: 0.74rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim);
+}
+.sw { width: 0.85rem; height: 0.5rem; }
+.sw-unseen { background: var(--cyan); }
+.sw-seen { background: var(--seen); }
+.sw-worst { background: var(--amber); }
+
+.scope { margin-top: 1rem; display: grid; gap: 1px; }
+.row { display: grid; grid-template-columns: 11rem 1fr 3rem; align-items: center; gap: 0.7rem;
+       padding: 0.14rem 0; }
+.row:hover { background: var(--panel-2); }
+.row-n { font-family: var(--mono); font-size: 0.72rem; color: var(--text);
+         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-n small { display: block; font-size: 0.6rem; color: var(--dimmer); letter-spacing: 0.06em; }
+/* Graticule: quarter marks drawn behind every bar, the way a scope rules its screen. */
+.row-t {
+  height: 0.62rem; position: relative; background: var(--bg);
+  background-image: repeating-linear-gradient(90deg,
+    transparent 0 calc(25% - 1px), var(--rail) calc(25% - 1px) 25%);
+}
+/* The width is set inline at render time, so the chart is correct without any script running
+   after paint. The grow animation is a scaleX on top of that final width — if animations never
+   run (reduced motion, a background tab, a slow device) the bar is still the right length. */
+.row-f { height: 100%; background: var(--cyan); transform-origin: left center; }
+.row.seen .row-f { background: var(--seen); }
+.row.worst .row-f { background: var(--amber); }
+.row.worst .row-n, .row.worst .row-v { color: var(--amber); }
+.row-v { font-family: var(--mono); font-size: 0.72rem; text-align: right; color: var(--dim);
+         font-variant-numeric: tabular-nums; }
+.row-note { grid-column: 2 / -1; font-family: var(--mono); font-size: 0.64rem; color: var(--amber);
+            letter-spacing: 0.04em; padding-top: 0.2rem; }
+
+/* The scale sits under the bar column only, matching the scope grid's middle track. */
+.graticule-labels {
+  display: grid; grid-template-columns: 11rem 1fr 3rem; gap: 0.7rem;
+  margin-top: 0.5rem; padding-top: 0.4rem; border-top: 1px solid var(--rail);
+}
+.graticule-labels .scale {
+  grid-column: 2; display: flex; justify-content: space-between;
+}
+.graticule-labels span { font-family: var(--mono); font-size: 0.62rem; color: var(--dimmer); }
+
+/* ============================ limits ============================ */
+
+.limits { list-style: none; counter-reset: lim; padding: 0; margin: 0; }
+.limits li {
+  counter-increment: lim;
+  display: grid; grid-template-columns: 2.2rem 1fr; gap: 0.8rem;
+  padding: 0.85rem 0; border-top: 1px solid var(--rail);
+  font-size: 0.92rem; color: var(--dim); max-width: 78ch;
+}
+.limits li:first-child { border-top: none; padding-top: 0; }
+.limits li::before {
+  content: counter(lim, decimal-leading-zero);
+  font-family: var(--mono); font-size: 0.68rem; color: var(--dimmer);
+}
+
+/* ============================ gate ============================ */
+
+.lock { max-width: 32rem; margin: 0 auto; padding-inline: 1.25rem; padding-block: 5rem; }
+.kicker { font-family: var(--chrome); font-size: 0.78rem; font-weight: 700;
+          letter-spacing: 0.18em; text-transform: uppercase; color: var(--amber); }
+.lock-title { font-family: var(--chrome); font-weight: 700; font-size: clamp(1.6rem, 5vw, 2.2rem);
+              letter-spacing: 0.01em; line-height: 1.1; margin: 0.8rem 0 1rem; }
+.lock-copy { color: var(--dim); font-size: 0.95rem; }
+.lock-form { display: flex; flex-direction: column; gap: 0.55rem; margin-top: 1.8rem; }
+.fld-lab { font-family: var(--chrome); font-size: 0.74rem; font-weight: 600;
+           letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+#lock-input {
+  font-family: var(--mono); font-size: 0.95rem;
+  background: var(--panel); border: 1px solid var(--rail); color: var(--text);
+  padding: 0.6rem 0.8rem;
+}
+#lock-input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; border-color: var(--cyan); }
+.lock-form .btn { align-self: flex-start; margin-top: 0.4rem; }
+
+/* ============================ footer ============================ */
+
+.foot { grid-column: 1 / -1; border-top: 1px solid var(--rail); padding-top: 1rem; }
+.foot p { font-family: var(--mono); font-size: 0.66rem; line-height: 1.7; color: var(--dimmer); max-width: 72ch; }
+
+/* ============================ narrow ============================ */
+
+@media (max-width: 60rem) {
+  .panel-intake, .panel-verdict { grid-column: 1 / -1; }
+}
+@media (max-width: 36rem) {
+  .statusbar { padding: 0.5rem 0.9rem; }
+  .sb-readout { gap: 0 0.9rem; }
+  .deck { padding-inline: 0.9rem; }
+  .row, .graticule-labels { grid-template-columns: 1fr 3rem; gap: 0.3rem 0.6rem; }
+  .row { padding: 0.45rem 0; border-bottom: 1px solid var(--panel-2); }
+  .row-n { grid-column: 1; }
+  .row-v { grid-column: 2; grid-row: 1; }
+  .row-t { grid-column: 1 / -1; }
+  .row-note { grid-column: 1 / -1; }
+  .strip button { width: 4.2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
