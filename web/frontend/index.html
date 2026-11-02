@@ -2,161 +2,161 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Video Detector</title>
-<style>
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    max-width: 640px;
-    margin: 4rem auto;
-    padding: 0 1.5rem;
-    color: #1a1a1a;
-  }
-  h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
-  p.sub { color: #666; margin-top: 0; }
-  #drop {
-    border: 2px dashed #aaa;
-    border-radius: 10px;
-    padding: 2.5rem 1rem;
-    text-align: center;
-    color: #555;
-    cursor: pointer;
-    margin: 1.5rem 0;
-  }
-  #drop.dragover { border-color: #333; background: #fafafa; }
-  input[type=file] { display: none; }
-  button {
-    background: #1a1a1a;
-    color: white;
-    border: none;
-    padding: 0.6rem 1.2rem;
-    border-radius: 6px;
-    font-size: 1rem;
-    cursor: pointer;
-  }
-  button:disabled { background: #999; cursor: not-allowed; }
-  #result {
-    margin-top: 1.5rem;
-    padding: 1.25rem;
-    border-radius: 10px;
-    display: none;
-  }
-  #result.real { background: #e8f5e9; border: 1px solid #a5d6a7; }
-  #result.synthetic { background: #fdecea; border: 1px solid #f5b5ac; }
-  #result h2 { margin: 0 0 0.4rem 0; font-size: 1.3rem; }
-  #result .meta { color: #444; font-size: 0.92rem; line-height: 1.5; }
-  /* The caveat block is now a list of measured limitations rather than one italic line, so it
-     needs to stay readable rather than shrink into decoration — this is the disclosure. */
-  #result .caveat {
-    margin-top: 0.9rem;
-    padding-top: 0.7rem;
-    border-top: 1px solid rgba(0,0,0,0.12);
-    font-size: 0.83rem;
-    color: #555;
-    line-height: 1.45;
-  }
-  #result .caveat strong { display: block; margin-bottom: 0.35rem; color: #333; }
-  #result .caveat ul { margin: 0; padding-left: 1.1rem; }
-  #result .caveat li { margin-bottom: 0.35rem; }
-  #error { color: #c0392b; margin-top: 1rem; display: none; }
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Saira+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <h1>AI Video Detector</h1>
-  <p class="sub">Upload a video to check whether it's real or AI-generated.</p>
 
-  <div id="drop">
-    <p>Drag a video here, or click to choose a file</p>
-    <input type="file" id="file-input" accept="video/*">
-  </div>
+<!-- Shown only when the server reports a gate. Local runs never see this. -->
+<section id="lock" class="lock" hidden>
+  <p class="kicker">Restricted</p>
+  <h1 class="lock-title">This detector is not open to the public.</h1>
+  <p class="lock-copy">Its own measurements say performance on a generator it has not seen is
+  not predictable from its numbers. That is a reasonable thing to show someone deliberately,
+  and a poor thing to leave open to anonymous traffic.</p>
+  <form id="lock-form" class="lock-form">
+    <label class="fld-lab" for="lock-input">Access code</label>
+    <input id="lock-input" type="password" autocomplete="current-password" spellcheck="false">
+    <button type="submit" class="btn btn-go">Unlock</button>
+  </form>
+  <p id="lock-error" class="err" hidden></p>
+</section>
 
-  <button id="submit-btn" disabled>Analyze video</button>
-  <span id="filename" style="margin-left: 0.75rem; color: #555;"></span>
+<div id="app" hidden>
 
-  <div id="result"></div>
-  <div id="error"></div>
+  <!-- Instrument status strip. Always visible, like the header on a grading suite. -->
+  <header class="statusbar">
+    <div class="sb-id">
+      <span class="sb-dot" aria-hidden="true"></span>
+      <span class="sb-name" id="sb-model">&mdash;</span>
+    </div>
+    <dl class="sb-readout">
+      <div><dt>THRESH</dt><dd id="sb-thresh">&mdash;</dd></div>
+      <div><dt>FPR TGT</dt><dd id="sb-target">&mdash;</dd></div>
+      <div><dt>FPR MEAS</dt><dd id="sb-realised">&mdash;</dd></div>
+      <div><dt>NORMALISE</dt><dd id="sb-profile">&mdash;</dd></div>
+    </dl>
+  </header>
 
-  <script>
-    const API_BASE = "http://localhost:8000";
+  <main class="deck">
 
-    const drop = document.getElementById("drop");
-    const fileInput = document.getElementById("file-input");
-    const submitBtn = document.getElementById("submit-btn");
-    const filenameEl = document.getElementById("filename");
-    const resultEl = document.getElementById("result");
-    const errorEl = document.getElementById("error");
-
-    let selectedFile = null;
-
-    drop.addEventListener("click", () => fileInput.click());
-    drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("dragover"); });
-    drop.addEventListener("dragleave", () => drop.classList.remove("dragover"));
-    drop.addEventListener("drop", (e) => {
-      e.preventDefault();
-      drop.classList.remove("dragover");
-      if (e.dataTransfer.files.length) selectFile(e.dataTransfer.files[0]);
-    });
-    fileInput.addEventListener("change", () => {
-      if (fileInput.files.length) selectFile(fileInput.files[0]);
-    });
-
-    function selectFile(file) {
-      selectedFile = file;
-      filenameEl.textContent = file.name;
-      submitBtn.disabled = false;
-      resultEl.style.display = "none";
-      errorEl.style.display = "none";
-    }
-
-    submitBtn.addEventListener("click", async () => {
-      if (!selectedFile) return;
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Analyzing...";
-      resultEl.style.display = "none";
-      errorEl.style.display = "none";
-
-      const formData = new FormData();
-      formData.append("video", selectedFile);
-
-      try {
-        const res = await fetch(`${API_BASE}/api/predict`, { method: "POST", body: formData });
-        if (!res.ok) {
-          const detail = await res.json().catch(() => ({}));
-          throw new Error(detail.detail || `Request failed (${res.status})`);
-        }
-        const data = await res.json();
-        renderResult(data);
-      } catch (err) {
-        errorEl.textContent = err.message;
-        errorEl.style.display = "block";
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Analyze video";
-      }
-    });
-
-    function renderResult(data) {
-      const isSynthetic = data.classification === "AI-generated";
-      resultEl.className = isSynthetic ? "synthetic" : "real";
-      // Show the confidence BAND, never a percentage. Calibration error roughly doubles on
-      // generators the model has not seen, and when it is wrong on one it is still ~60%
-      // confident — so "87.3% sure" would imply a precision the model does not have on
-      // exactly the videos a user is most likely to upload. The raw probability is available
-      // in the API response for anyone who needs it; the UI deliberately does not print it.
-      const caveats = Array.isArray(data.caveat) ? data.caveat : [data.caveat];
-      resultEl.innerHTML = `
-        <h2>${isSynthetic ? "Likely AI-generated" : "Likely real"}</h2>
-        <div class="meta">
-          Confidence: ${data.confidence_band}<br>
-          Frames analyzed: ${data.frames_analyzed} / ${data.total_video_frames}<br>
-          Model: ${data.model}
+    <!-- ---------- intake ---------- -->
+    <section class="panel panel-intake">
+      <div class="panel-hd"><h2>Intake</h2><span class="hd-meta" id="hd-limit"></span></div>
+      <div class="panel-bd">
+        <div id="drop" class="drop" tabindex="0" role="button"
+             aria-label="Drop a video here, or press Enter to choose a file">
+          <svg class="drop-mark" viewBox="0 0 48 32" aria-hidden="true">
+            <rect x="0.5" y="0.5" width="47" height="31" rx="1"></rect>
+            <path d="M4 4.5h4M12 4.5h4M20 4.5h4M28 4.5h4M36 4.5h4M4 27.5h4M12 27.5h4M20 27.5h4M28 27.5h4M36 27.5h4"></path>
+            <path class="drop-arrow" d="M24 10v10m0 0l-4.5-4.5M24 20l4.5-4.5"></path>
+          </svg>
+          <p class="drop-line">Drop a video, or click to choose</p>
+          <p class="drop-sub" id="drop-sub">&mdash;</p>
         </div>
-        <div class="caveat">
-          <strong>What this does and does not tell you</strong>
-          <ul>${caveats.map(c => `<li>${c}</li>`).join("")}</ul>
+        <div class="intake-bar">
+          <button id="submit-btn" class="btn btn-go" disabled>Analyze</button>
+          <span id="filename" class="fname"></span>
+          <span id="stage" class="stage" hidden></span>
         </div>
-      `;
-      resultEl.style.display = "block";
-    }
-  </script>
+        <p id="error" class="err" hidden></p>
+      </div>
+    </section>
+
+    <!-- ---------- verdict ---------- -->
+    <section class="panel panel-verdict" id="verdict-panel" hidden>
+      <div class="panel-hd"><h2>Verdict</h2><span class="hd-meta" id="hd-model"></span></div>
+      <div class="panel-bd" id="verdict-bd"></div>
+    </section>
+
+    <!-- ---------- evidence: the signature element ---------- -->
+    <section class="panel panel-ev" id="ev-panel">
+      <div class="panel-hd">
+        <h2>What the model read</h2>
+        <span class="hd-meta" id="hd-ev">awaiting input</span>
+      </div>
+      <div class="panel-bd">
+        <p class="ev-intro">The detector does not watch your whole video. It reads
+        <strong>eight contiguous frames</strong> &mdash; about one second &mdash; and the
+        <strong>seven differences</strong> between them. The difference frames are amplified
+        around mid-grey, so still areas go flat and only motion survives. That pair is the
+        entire input.</p>
+
+        <div id="ev-empty" class="ev-empty">
+          <div class="ev-empty-strip" aria-hidden="true"></div>
+          <p>Frames appear here once a video is scored.</p>
+        </div>
+
+        <div id="ev-live" hidden>
+          <div class="viewer">
+            <img id="ev-img" class="ev-img" alt="">
+            <div class="viewer-tag"><span id="ev-tag">FRAME 01</span></div>
+          </div>
+
+          <div class="transport">
+            <div class="tp-modes" role="group" aria-label="Which input to show">
+              <button class="tp-mode is-on" data-mode="frames">RGB</button>
+              <button class="tp-mode" data-mode="diffs">DIFF</button>
+            </div>
+            <button id="tp-play" class="tp-btn" aria-label="Play or pause">
+              <svg viewBox="0 0 12 12" aria-hidden="true"><path id="tp-icon" d="M3 2l7 4-7 4z"></path></svg>
+            </button>
+            <div class="tp-track" id="tp-track" role="slider" tabindex="0"
+                 aria-label="Frame" aria-valuemin="1" aria-valuemax="8" aria-valuenow="1">
+              <div class="tp-ticks" id="tp-ticks"></div>
+              <div class="tp-head" id="tp-head"></div>
+            </div>
+            <span class="tp-count" id="tp-count">01/08</span>
+          </div>
+
+          <div class="strip" id="strip"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- the scope: detection by generator ---------- -->
+    <section class="panel panel-scope">
+      <div class="panel-hd">
+        <h2>Detection by generator</h2>
+        <span class="hd-meta">true-positive rate at threshold</span>
+      </div>
+      <div class="panel-bd">
+        <p class="scope-copy">There is no single accuracy figure here on purpose. The aggregate
+        blends near-perfect generators with near-coin-flip ones into a number that describes
+        neither. Generators the model has <em>never seen</em> are the ones that test whether
+        this works at all.</p>
+        <div class="legend">
+          <span><i class="sw sw-unseen"></i>never seen</span>
+          <span><i class="sw sw-seen"></i>in training</span>
+          <span><i class="sw sw-worst"></i>worst unseen</span>
+        </div>
+        <div class="scope" id="scope"></div>
+        <div class="graticule-labels">
+          <div class="scale"><span>0</span><span>25</span><span>50</span><span>75</span><span>100%</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- limits ---------- -->
+    <section class="panel panel-limits">
+      <div class="panel-hd"><h2>What this does not tell you</h2><span class="hd-meta" id="hd-lim"></span></div>
+      <div class="panel-bd"><ol id="limits" class="limits"></ol></div>
+    </section>
+
+    <footer class="foot">
+      <p>Frozen ViT-B/16 SWAG encoder with a logistic-regression head, over eight contiguous
+      frames and their inter-frame differences. Every figure on this page is read from the served
+      model&rsquo;s own manifest at load time, not written into the page.</p>
+    </footer>
+
+  </main>
+</div>
+
+<script src="/vendor/motion.11.18.2.min.js"></script>
+<script src="/app.js"></script>
 </body>
 </html>
