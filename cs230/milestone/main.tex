@@ -1,0 +1,225 @@
+\documentclass{article}
+
+% CS230 project milestone. Built on the official NeurIPS 2026 style from the
+% course milestone_template. Page limit excludes references.
+\PassOptionsToPackage{numbers,compress}{natbib}
+\usepackage[final]{neurips_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\newcommand{\pagelimit}{3}
+
+\title{Beyond Spatial Artifacts: Temporal Models on Frozen Encoders\\
+for Detecting AI-Generated Video from Unseen Generators}
+
+\author{%
+  Kenaj Washington \\
+  \texttt{kkenajj@stanford.edu} \\
+}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+Given a short RGB video, we want to decide whether it was captured by a camera or
+produced by a generative model. In practice the hard case is detection on
+\emph{unseen} generators: new commercial systems ship often, and a deployed service
+cannot assume that uploads come from the handful of models it was trained
+on~\cite{decof,demamba,shortcut}. That is the setting we care about if this detector
+is ever put in front of users.
+
+An earlier project asked what spatiotemporal forensics can say about authenticity. It
+stacked RGB with frequency-domain and high-frequency residual maps into a 5-channel
+ResNet-18~\cite{resnet,durall}, and tried optical flow as two extra channels (seven
+channels total). The headline 0.979 AUC was in-distribution---every generator appeared
+in train and test---and under leave-one-generator-out the frequency channels contributed
+essentially nothing, while flow \emph{hurt}. One hypothesis was sampling: frames were
+taken on a fixed stride rather than as neighbors, so ``motion'' was not measured between
+truly consecutive frames and temporal signal might have been destroyed. After fixing
+that and related pipeline bugs, flow still underperformed the five-channel model, so
+non-adjacent sampling was not the whole story.
+
+The open question became: \textbf{beyond spatial artifacts, what can we use temporally
+to generalize to generators we have never trained on?} Compression, bitrate, and
+resolution still matter for a robust service~\cite{shortcut}, but they are second-order
+until the architecture and generalization story are clear. Follow-on work therefore
+replaced the trained CNN with a frozen ViT-B/16 SWAG encoder~\cite{vit,swag} and a
+logistic head, and switched to a contiguous window with two signals: RGB frames and
+amplified adjacent-frame differences (Figure~\ref{fig:pipeline}), after He
+et~al.~\cite{he2024temporal} and MPF-Net~\cite{mpfnet}. Averaging each signal and
+concatenating them reaches 0.955 mean / 0.861 worst AUC on 17 never-trained commercial
+generators. That baseline already uses temporal differences, but averaging erases
+frame \emph{order}. DeCoF warns that many ``temporal'' models ignore order and behave
+like frame-level detectors~\cite{decof}. So this project asks a narrower question:
+does an order-aware head on the same frozen features beat simple averaging on unseen
+generators, and does any gain disappear when frames are shuffled?
+
+\section{Dataset}
+We train on a fixed pool of 2{,}393 videos: 1{,}193 real clips (Kinetics~\cite{kinetics}
+and Pexels stock footage) and 75 synthetic clips from each of 16 generators drawn from
+DeepAction~\cite{deepaction}, VidProM~\cite{vidprom}, and
+GenVideo-100K~\cite{demamba}. We do not add training data mid-project, so every new
+head stays comparable to the earlier baseline numbers.
+
+For generalization we use a separate \emph{frontier} evaluation set: 1{,}786 clips from
+17 recent commercial generators, including Sora, Sora~2, Kling~2.1, Veo~2/3/3.1, Wan,
+and Hunyuan. These clips are never used for training, early stopping, or hyperparameter
+selection---only for reporting how well a finished model transfers. The set has no real
+videos of its own, so each generator is scored against 397 held-out real videos from
+our training pool.
+
+We therefore use micro-sequential preprocessing~\cite{mpfnet}: $L{=}8$ contiguous
+frames at stride $\mathrm{round}(\mathrm{fps}/8)$ (about one second for both classes),
+from a random start offset. Fixed length prevents clip duration from leaking into the
+label~\cite{shortcut}. Figure~\ref{fig:pipeline} shows the RGB window and amplified
+adjacent-frame differences the model consumes. A frozen SWAG encoder maps each RGB
+frame and each difference image to a 768-d vector; those vectors are computed once and
+reused for every head below.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/pipeline_real_vs_ai.pdf}
+  \caption{Inputs to the current pipeline for a real Kinetics clip (top) and an AI
+  Latte clip (bottom). Rows 1 and 3: contiguous RGB frames. Rows 2 and 4: amplified
+  adjacent-frame differences $\mathrm{clip}(\alpha(f_{t+1}-f_t)+128)$ with
+  $\alpha{=}10$ (mid-gray $=$ no change). Real diffs concentrate on true motion; the
+  AI example shows widespread high-frequency change even where the scene should be
+  stable. Each branch is mean-pooled to a 768-d vector before classification.}
+  \label{fig:pipeline}
+\end{figure}
+
+\section{Approach}
+All methods below share the same frozen encoder and the same saved features. Only the
+readout changes, so gaps measure how we aggregate the sequence---not a new backbone.
+
+\paragraph{Baselines.}
+B0 is the earlier 5-channel ResNet-18~\cite{resnet} retrained on our full pool under
+leave-one-generator-out: the historical CNN floor, without optical flow, because flow
+was already a measured negative. B1 is logistic regression on time-averaged RGB
+vectors alone---the frozen-encoder probe with no difference branch---to ask how much of
+detection is just semantic frame content. B2 concatenates averaged RGB with averaged
+difference vectors before the same logistic regression. We include B2 because summer
+controls found the difference branch helps more on frontier generators than
+in-distribution, and because simple concatenation is exactly the rung He
+et~al.~\cite{he2024temporal} report before learned fusion. B3 asks whether
+\emph{hand-built} temporal math on the same embeddings already beats averaging, before
+we fund a learned sequence model: D3's standard deviation of second-order inter-frame
+distances~\cite{d3}, and ReStraV-style stepwise distances plus turning angles into
+logistic regression~\cite{restrav}.
+
+\paragraph{Learned heads.}
+We designed M1a--c as nested controls so a win (or loss) for the transformer cannot be
+confused with ``just a bigger classifier'' or ``just smarter pooling.''
+
+M1a averages the frame vectors, concatenates the averaged difference vector, and
+passes the result through a small MLP. \emph{Why:} if a nonlinear head on the
+\emph{same} averaged features beats B2's logistic regression, the gain is capacity, not
+order---averaging still destroys sequence information. This is the strongest
+order-free learned baseline.
+
+M1b replaces the average with content-based attention pooling and
+\emph{no} positional encoding. \emph{Why:} frames may not deserve equal weight (e.g.\ a
+blurry frame), but without positions the pool is still permutation-invariant. If M1b
+matches M1c, ``smarter weighting'' would explain the result without needing order.
+
+M1c is a two-layer transformer over the frame sequence with a learnable classification
+token and positional encodings~\cite{decof,vaswani2017attention}, with the averaged
+difference vector attached after the sequence readout. \emph{Why:} this is DeCoF's
+frozen-encoder recipe and our proposal's order-aware candidate---the test of whether
+inter-frame consistency in SWAG space carries signal that averaging misses. Training
+uses video-level binary cross-entropy; early stopping uses a held-out split of the
+training pool, never the frontier set.
+
+M2 replaces M1a's concatenation with He-style channel-attention
+fusion~\cite{he2024temporal} of the two branch means; M2c uses a transformer global
+branch plus the same fusion. \emph{Why:} their ablation credited most of the remaining
+gain after concatenation to learned fusion. After M1c failed to use order, fusion is
+the next proposal commitment that could still help without relying on sequence order.
+
+\paragraph{Order control.}
+At test time we permute the RGB frame order. A genuinely order-aware head should lose
+accuracy; a head that only uses per-frame content should not~\cite{decof}. This matters
+especially given the earlier flow failure: one hypothesis was that non-adjacent sampling
+starved temporal modeling. Here the model \emph{does} receive contiguous frames and
+positional encodings, yet scramble leaves M1c/M2c essentially unchanged---so the
+bottleneck is not ``we forgot to give it order,'' but that these frozen features do not
+yield an order signal the head learns to use.
+
+\paragraph{Remaining work.}
+We have started \textbf{learned fusion} of the RGB and difference branches (M2):
+instead of averaging each branch and concatenating, a small network learns how to
+combine them with channel attention, following He et~al.~\cite{he2024temporal}.
+Preliminary five-seed frontier numbers are in Table~\ref{tab:results}; wrap-up will
+add paired tests against M1a. Next we try a \textbf{stronger frozen encoder} (M3; see
+\texttt{docs/M3\_ENCODER\_SCALING.md}). ``Stronger'' does not mean fine-tuning: we
+swap the frozen backbone (ViT-L ImageNet size control; CLIP ViT-L/14~\cite{clip} as
+in the proposal; DINOv3 when installable), re-encode the \emph{same} contiguous
+windows, and retrain only B2/M1a. This may work because our own probe attributed
+most of the frozen-encoder win to pretraining scale, and recent AIGI work finds
+linear probes on modern VFMs transfer across generators; it may fail if frontier
+photorealism already sits near the Bayes floor of a global readout, if CLIP's
+image--text objective misses forensic cues, or if the amplified-diff branch does
+not transfer across encoders. We will also add a \textbf{secondary evaluation on
+GenVidBench-143k}~\cite{genvidbench} so we can compare directly to published detectors
+on a public split. We did \emph{not} replace our training pool with GenVidBench for
+the core experiments, so the numbers above stay comparable to the project we are
+building on. Additional wrap-up items include true-positive rate at a 5\%
+false-positive operating point, an $L{=}16$ window ablation, and error analysis on
+the hardest generators.
+
+\section{Partial Results}
+Table~\ref{tab:results} reports mean and worst AUC over the 17 frontier generators,
+averaged across five matched data splits. B2 reproduces the previously reported
+$0.9549 / 0.8614$ exactly.
+
+\begin{table}[h]
+  \centering
+  \small
+  \begin{tabular}{lccc}
+    \toprule
+    Method & Frontier mean / min & Scramble $\Delta$ & Uses order? \\
+    \midrule
+    B1 averaged RGB + LR              & 0.936 / 0.842 & --- & no \\
+    B2 averaged RGB$+$diffs + LR      & 0.955 / 0.861 & --- & no \\
+    B3 D3 (training-free)             & 0.586 / 0.236 & --- & hand-built \\
+    B3 ReStraV features + LR          & 0.592 / 0.275 & --- & hand-built \\
+    M1a average $\rightarrow$ MLP (concat) & \textbf{0.965 / 0.878} & $0.000$ & no \\
+    M1b attention pool (no positions)    & 0.964 / 0.876 & $0.000$ & no \\
+    M1c transformer + positions          & 0.925 / 0.754 & ${\approx}0$ & designed to \\
+    M2 CA fusion of branch means         & 0.960 / 0.866 & $0.000$ & no \\
+    M2c transformer + CA fusion          & 0.935 / 0.822 & ${\approx}0$ & designed to \\
+    \bottomrule
+  \end{tabular}
+  \caption{Detection AUC on 17 unseen commercial generators (5 splits). Scramble
+  $\Delta$ is ordered performance minus frame-shuffled performance. M1a/M1b/M2 are
+  unchanged by shuffling by construction. M1c/M2c can use order but do not.}
+  \label{tab:results}
+\end{table}
+
+On this setup, reading frames in order does not help. Hand-built temporal statistics
+(B3) are near chance. The transformer heads (M1c, M2c) underperform averaging and are
+effectively order-invariant under the shuffle test---the failure mode DeCoF describes
+for disguised frame-level models~\cite{decof}. A slightly larger MLP on concatenated
+averaged features (M1a) remains best. Learned channel-attention fusion (M2) beats the
+logistic B2 baseline but does \emph{not} beat M1a's simple concatenation, so He
+et~al.'s remaining fusion gain does not transfer to these frozen SWAG features. The
+hardest frontier generator remains unwatermarked Sora~2.
+
+\section*{References}
+\renewcommand{\bibsection}{}
+\medskip
+{\small
+\bibliographystyle{plainnat}
+\bibliography{references}
+}
+
+\end{document}

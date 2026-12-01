@@ -1,0 +1,21 @@
+Temporal-head bake-off on frozen feature caches.
+Literature: DeCoF; He et al. / MPF-Net; D3; ReStraV.
+seeds=[42, 123, 7, 2024, 31337]  heads=['m1c']
+caches: rgb=results/m3/clip_vit_l_14/indist_rgb.npz  dif=results/m3/clip_vit_l_14/indist_diff_a10.npz
+        frontier_rgb=results/m3/clip_vit_l_14/frontier_rgb.npz  frontier_dif=results/m3/clip_vit_l_14/frontier_diff_a10.npz
+train cache: 2393 videos with both rgb+diff (rgb=indist_rgb.npz, dif=indist_diff_a10.npz)
+frontier cache: 1786 rgb / 1786 diff (frontier_rgb.npz)
+
+-- M1c: 2-layer transformer + [CLS] + positions (DeCoF; order-aware) --
+  device=mps  diff_branch=yes
+  Scramble: permute RGB frame order at test.
+  [m1c] seed=42: frontier mean=0.9843  min=0.9592 (marey)  scramble_mean=0.9842  Δ=+0.0001  TPR@5%FPR mean=0.8567 min=0.6701  val_auc=0.9888
+  [m1c] seed=123: frontier mean=0.9628  min=0.9057 (Sora2-it2v-nowatermark)  scramble_mean=0.9628  Δ=+0.0000  TPR@5%FPR mean=0.7928 min=0.3918  val_auc=0.9812
+  [m1c] seed=7: frontier mean=0.9212  min=0.8751 (Sora2-it2v-nowatermark)  scramble_mean=0.9213  Δ=-0.0000  TPR@5%FPR mean=0.8236 min=0.7025  val_auc=0.9822
+  [m1c] seed=2024: frontier mean=0.9716  min=0.9464 (Sora2-it2v)  scramble_mean=0.9719  Δ=-0.0002  TPR@5%FPR mean=0.8523 min=0.7423  val_auc=0.9902
+  [m1c] seed=31337: frontier mean=0.9689  min=0.9205 (Sora2-it2v-nowatermark)  scramble_mean=0.9690  Δ=-0.0001  TPR@5%FPR mean=0.8996 min=0.7320  val_auc=0.9897
+  m1c aggregate: frontier mean=0.9618  min=0.9214  worst=Sora2-it2v-nowatermark
+  m1c TPR@5%FPR: mean=0.8450  min=0.6477  worst=Sora2-it2v-nowatermark
+  m1c scramble:   frontier mean=0.9618  Δ(order−scrambled)=-0.0000
+
+  wrote results/temporal_head/bakeoff_m3_clip_order.json

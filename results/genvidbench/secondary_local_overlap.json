@@ -1,0 +1,169 @@
+{
+  "mode": "local_overlap",
+  "generators": [
+    "Pika",
+    "ModelScope",
+    "Text2VideoZero",
+    "VideoCrafter2",
+    "StableDiffusion",
+    "ZeroScope",
+    "SVD",
+    "Latte",
+    "SEINE",
+    "DynamicCrafter"
+  ],
+  "per_seed": [
+    {
+      "seed": 42,
+      "auc": {
+        "Pika": 0.996358543417367,
+        "ModelScope": 0.7876750700280112,
+        "Text2VideoZero": 0.8834733893557423,
+        "VideoCrafter2": 0.9739495798319328,
+        "StableDiffusion": 0.9627450980392158,
+        "ZeroScope": 0.9473389355742297,
+        "SVD": 0.9868347338935574,
+        "Latte": 0.6812324929971989,
+        "SEINE": 0.9372549019607843,
+        "DynamicCrafter": 0.9781512605042016
+      },
+      "tpr_at_5fpr": {
+        "Pika": 1.0,
+        "ModelScope": 0.26666666666666666,
+        "Text2VideoZero": 0.6,
+        "VideoCrafter2": 0.8,
+        "StableDiffusion": 0.8666666666666667,
+        "ZeroScope": 0.6,
+        "SVD": 0.8666666666666667,
+        "Latte": 0.06666666666666667,
+        "SEINE": 0.7333333333333333,
+        "DynamicCrafter": 0.8666666666666667
+      }
+    },
+    {
+      "seed": 123,
+      "auc": {
+        "Pika": 0.9896358543417367,
+        "ModelScope": 0.9240896358543418,
+        "Text2VideoZero": 0.9599439775910362,
+        "VideoCrafter2": 0.9801120448179272,
+        "StableDiffusion": 0.9890756302521009,
+        "ZeroScope": 0.9302521008403362,
+        "SVD": 0.973109243697479,
+        "Latte": 0.753781512605042,
+        "SEINE": 0.9560224089635855,
+        "DynamicCrafter": 0.9862745098039216
+      },
+      "tpr_at_5fpr": {
+        "Pika": 1.0,
+        "ModelScope": 0.6666666666666666,
+        "Text2VideoZero": 0.7333333333333333,
+        "VideoCrafter2": 0.8666666666666667,
+        "StableDiffusion": 0.9333333333333333,
+        "ZeroScope": 0.7333333333333333,
+        "SVD": 0.8,
+        "Latte": 0.26666666666666666,
+        "SEINE": 0.8,
+        "DynamicCrafter": 0.9333333333333333
+      }
+    },
+    {
+      "seed": 7,
+      "auc": {
+        "Pika": 0.9935574229691877,
+        "ModelScope": 0.8899159663865546,
+        "Text2VideoZero": 0.8305322128851541,
+        "VideoCrafter2": 0.9938375350140055,
+        "StableDiffusion": 0.9815126050420168,
+        "ZeroScope": 0.9100840336134455,
+        "SVD": 0.9364145658263305,
+        "Latte": 0.7784313725490196,
+        "SEINE": 0.9397759103641457,
+        "DynamicCrafter": 0.9711484593837535
+      },
+      "tpr_at_5fpr": {
+        "Pika": 1.0,
+        "ModelScope": 0.4,
+        "Text2VideoZero": 0.6,
+        "VideoCrafter2": 1.0,
+        "StableDiffusion": 0.9333333333333333,
+        "ZeroScope": 0.4666666666666667,
+        "SVD": 0.8,
+        "Latte": 0.3333333333333333,
+        "SEINE": 0.6,
+        "DynamicCrafter": 0.8666666666666667
+      }
+    },
+    {
+      "seed": 2024,
+      "auc": {
+        "Pika": 0.9680672268907564,
+        "ModelScope": 0.8313725490196079,
+        "Text2VideoZero": 0.8854341736694679,
+        "VideoCrafter2": 0.984873949579832,
+        "StableDiffusion": 0.977310924369748,
+        "ZeroScope": 0.9207282913165267,
+        "SVD": 0.9857142857142857,
+        "Latte": 0.596078431372549,
+        "SEINE": 0.9837535014005603,
+        "DynamicCrafter": 0.9946778711484593
+      },
+      "tpr_at_5fpr": {
+        "Pika": 0.8,
+        "ModelScope": 0.3333333333333333,
+        "Text2VideoZero": 0.6666666666666666,
+        "VideoCrafter2": 0.9333333333333333,
+        "StableDiffusion": 0.8666666666666667,
+        "ZeroScope": 0.6666666666666666,
+        "SVD": 0.9333333333333333,
+        "Latte": 0.0,
+        "SEINE": 0.8666666666666667,
+        "DynamicCrafter": 1.0
+      }
+    },
+    {
+      "seed": 31337,
+      "auc": {
+        "Pika": 0.9775910364145658,
+        "ModelScope": 0.8294117647058824,
+        "Text2VideoZero": 0.9445378151260504,
+        "VideoCrafter2": 0.9504201680672268,
+        "StableDiffusion": 0.9826330532212885,
+        "ZeroScope": 0.9218487394957983,
+        "SVD": 0.9837535014005602,
+        "Latte": 0.7406162464985995,
+        "SEINE": 0.9635854341736695,
+        "DynamicCrafter": 0.9957983193277311
+      },
+      "tpr_at_5fpr": {
+        "Pika": 0.9333333333333333,
+        "ModelScope": 0.4666666666666667,
+        "Text2VideoZero": 0.8,
+        "VideoCrafter2": 0.8,
+        "StableDiffusion": 0.9333333333333333,
+        "ZeroScope": 0.6666666666666666,
+        "SVD": 0.9333333333333333,
+        "Latte": 0.06666666666666667,
+        "SEINE": 0.8,
+        "DynamicCrafter": 1.0
+      }
+    }
+  ],
+  "summary": {
+    "mean_auc": 0.9244145658263305,
+    "per_generator_mean_auc": {
+      "DynamicCrafter": 0.9852100840336135,
+      "Latte": 0.7100280112044819,
+      "ModelScope": 0.8524929971988795,
+      "Pika": 0.9850420168067228,
+      "SEINE": 0.956078431372549,
+      "SVD": 0.9731652661064425,
+      "StableDiffusion": 0.978655462184874,
+      "Text2VideoZero": 0.9007843137254902,
+      "VideoCrafter2": 0.976638655462185,
+      "ZeroScope": 0.9260504201680673
+    },
+    "mean_tpr_at_5fpr": 0.7173333333333332
+  },
+  "caveat": "Proxy: LOGO-style holdout of GenVidBench-overlapping train gens; not the official GenVidBench-143k split."
+}

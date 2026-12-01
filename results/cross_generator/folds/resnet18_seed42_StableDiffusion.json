@@ -1,0 +1,6 @@
+{
+  "generator": "StableDiffusion",
+  "auc": 0.9549958018471872,
+  "accuracy": 0.9385593220338984,
+  "n_test_videos": 472
+}

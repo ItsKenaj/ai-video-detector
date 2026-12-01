@@ -1,0 +1,6 @@
+{
+  "generator": "SVD",
+  "auc": 0.8716372795969772,
+  "accuracy": 0.8665254237288136,
+  "n_test_videos": 472
+}

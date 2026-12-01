@@ -1,0 +1,237 @@
+
+======================================================================
+CROSS-GENERATOR GENERALIZATION EXPERIMENT
+Leave-One-Generator-Out Training
+Mode: No Flow (5ch) | Arch: resnet18
+======================================================================
+
+Found 16 generators:
+  - BDAnimateDiffLightning: 75 videos
+  - CogVideoX5B: 75 videos
+  - RunwayML: 75 videos
+  - StableDiffusion: 75 videos
+  - Veo: 75 videos
+  - VideoPoet: 75 videos
+  - DynamicCrafter: 75 videos
+  - Latte: 75 videos
+  - SEINE: 75 videos
+  - SVD: 75 videos
+  - ZeroScope: 75 videos
+  - ModelScope: 75 videos
+  - OpenSora: 75 videos
+  - Pika: 75 videos
+  - Text2VideoZero: 75 videos
+  - VideoCrafter2: 75 videos
+  - real: 1193 videos
+
+======================================================================
+HELD OUT: BDAnimateDiffLightning
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 BDAnimateDiffLightning + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.9525, Acc=0.8792
+
+======================================================================
+HELD OUT: CogVideoX5B
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 CogVideoX5B + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.8286, Acc=0.8665
+
+======================================================================
+HELD OUT: RunwayML
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 RunwayML + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.8148, Acc=0.8369
+
+======================================================================
+HELD OUT: StableDiffusion
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 StableDiffusion + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.9550, Acc=0.9386
+
+======================================================================
+HELD OUT: Veo
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 Veo + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.6536, Acc=0.8496
+
+======================================================================
+HELD OUT: VideoPoet
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 VideoPoet + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.9097, Acc=0.8898
+
+======================================================================
+HELD OUT: DynamicCrafter
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 DynamicCrafter + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.9321, Acc=0.8814
+
+======================================================================
+HELD OUT: Latte
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 Latte + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.4595, Acc=0.8093
+
+======================================================================
+HELD OUT: SEINE
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 SEINE + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.9424, Acc=0.9195
+
+======================================================================
+HELD OUT: SVD
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 SVD + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.8716, Acc=0.8665
+
+======================================================================
+HELD OUT: ZeroScope
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 ZeroScope + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.8299, Acc=0.8559
+
+======================================================================
+HELD OUT: ModelScope
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 ModelScope + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.7977, Acc=0.8390
+
+======================================================================
+HELD OUT: OpenSora
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 OpenSora + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.5579, Acc=0.8030
+
+======================================================================
+HELD OUT: Pika
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 Pika + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.5740, Acc=0.8051
+
+======================================================================
+HELD OUT: Text2VideoZero
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 Text2VideoZero + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.8898, Acc=0.8941
+
+======================================================================
+HELD OUT: VideoCrafter2
+======================================================================
+Train: 1921 videos
+Test: 472 videos (75 VideoCrafter2 + 397 real)
+Training for 3 epochs...
+Evaluating on held-out generator...
+Results: AUC=0.9602, Acc=0.8665
+
+======================================================================
+CROSS-GENERATOR GENERALIZATION RESULTS
+======================================================================
+
+Held-Out Generator        AUC        Accuracy   N Videos  
+-------------------------------------------------------
+BDAnimateDiffLightning    0.9525     0.8792     472       
+CogVideoX5B               0.8286     0.8665     472       
+RunwayML                  0.8148     0.8369     472       
+StableDiffusion           0.9550     0.9386     472       
+Veo                       0.6536     0.8496     472       
+VideoPoet                 0.9097     0.8898     472       
+DynamicCrafter            0.9321     0.8814     472       
+Latte                     0.4595     0.8093     472       
+SEINE                     0.9424     0.9195     472       
+SVD                       0.8716     0.8665     472       
+ZeroScope                 0.8299     0.8559     472       
+ModelScope                0.7977     0.8390     472       
+OpenSora                  0.5579     0.8030     472       
+Pika                      0.5740     0.8051     472       
+Text2VideoZero            0.8898     0.8941     472       
+VideoCrafter2             0.9602     0.8665     472       
+-------------------------------------------------------
+AVERAGE                   0.8081     (±0.1549)
+
+ANALYSIS:
+  Easiest to detect: VideoCrafter2 (AUC=0.9602)
+  Hardest to detect: Latte (AUC=0.4595)
+  Average generalization: 0.8081 +/- 0.1549
+
+  [MODERATE] Moderate generalization across generators
+             Some generator-specific patterns may exist
+
+Results saved to results/cross_generator/results_resnet18.json
+
+LATEX TABLE (copy to paper):
+-------------------------------------------------------
+\begin{table}[h]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Held-Out Generator & AUC & Accuracy \\
+\midrule
+BDAnimateDiffLightning & 0.9525 & 0.8792 \\
+CogVideoX5B & 0.8286 & 0.8665 \\
+RunwayML & 0.8148 & 0.8369 \\
+StableDiffusion & 0.9550 & 0.9386 \\
+Veo & 0.6536 & 0.8496 \\
+VideoPoet & 0.9097 & 0.8898 \\
+DynamicCrafter & 0.9321 & 0.8814 \\
+Latte & 0.4595 & 0.8093 \\
+SEINE & 0.9424 & 0.9195 \\
+SVD & 0.8716 & 0.8665 \\
+ZeroScope & 0.8299 & 0.8559 \\
+ModelScope & 0.7977 & 0.8390 \\
+OpenSora & 0.5579 & 0.8030 \\
+Pika & 0.5740 & 0.8051 \\
+Text2VideoZero & 0.8898 & 0.8941 \\
+VideoCrafter2 & 0.9602 & 0.8665 \\
+\midrule
+Average & 0.8081 & -- \\
+\bottomrule
+\end{tabular}
+\caption{Cross-generator generalization results. Model trained on N-1 generators, tested on held-out generator.}
+\label{tab:cross-gen}
+\end{table}
+-------------------------------------------------------

@@ -83,7 +83,10 @@ from inference.encoder import build_encoder, DEVICE
 EVAL_ROOT = Path("data/eval_frontier/videos")
 SEQ_MANIFEST = Path("data/features_seq/sequence_manifest.json")
 OUT_DIR = Path("results/canonical")
-SEQ_LEN, TARGET_FPS, ALPHA = 8, 8.0, 10.0
+SEQ_LEN_DEFAULT, TARGET_FPS, ALPHA = 8, 8.0, 10.0
+# Module-level so clip_features / encode_frames stay call-site light; main() may override
+# for the L=16 ablation without forking this file.
+SEQ_LEN = SEQ_LEN_DEFAULT
 # Deterministic-by-construction encoder settings; see transcode() for why threads=1 is required.
 PRESET, THREADS = "veryfast", 1
 FLUSH_EVERY = 200          # videos between cache flushes; see the resume note in extract_set()
@@ -209,9 +212,9 @@ def extract_set(jobs, out_paths, crf, height, concat, rate=None):
     seconds against ~5 minutes of work, which is the right side of that trade.
 
     `concat` selects the output shape: True gives one mean-pooled 1536-d vector per clip (the
-    frontier cache format), False gives separate per-frame rgb/diff arrays (the in-distribution
-    format). The two exist because the frontier eval and the LOGO experiments were written against
-    different conventions; matching both is what lets downstream scripts swap a path and nothing else.
+    format of the older frontier caches, e.g. results/frontier_eval/features_frontier.npz), False
+    gives separate per-frame rgb/diff arrays. Both sets now use False; True is kept so the old
+    format can still be regenerated for scripts that read it.
     """
     stores = [dict(np.load(p, allow_pickle=True)) if p.exists() else {} for p in out_paths]
     done = set(stores[0])
@@ -279,14 +282,20 @@ def main():
                          "--bitrate 8M; see the sweep in results/compression/.")
     ap.add_argument("--set", default="indist", choices=("indist", "frontier"))
     ap.add_argument("--out-dir", default=str(OUT_DIR))
+    ap.add_argument("--seq-len", type=int, default=SEQ_LEN_DEFAULT,
+                    help="contiguous window length (use 16 for the L=16 ablation; write to a "
+                         "separate --out-dir so L=8 pristine caches stay locked)")
     args = ap.parse_args()
 
     if args.height is not None and (args.crf is None) == (args.bitrate is None):
         ap.error("with --height, pass exactly one of --crf or --bitrate")
+    global SEQ_LEN
+    SEQ_LEN = args.seq_len
     crf = int(args.crf) if args.crf is not None else None
     tag = ("pristine" if args.height is None else
            f"h{args.height}_b{args.bitrate}" if args.bitrate else f"h{args.height}_crf{crf}")
     out = Path(args.out_dir)
+    print(f"seq_len={SEQ_LEN}")
 
     if args.set == "indist":
         jobs = indist_jobs()
@@ -294,8 +303,14 @@ def main():
         concat = False
     else:
         jobs = frontier_jobs()
-        paths = [out / f"frontier_{tag}.npz"]
-        concat = True
+        # Per-frame rgb [8,768] / diff [7,768], NOT the old mean-pooled 1536-d vector: the temporal
+        # candidates (transformer over frame embeddings, learned fusion) need the frame axis, and
+        # mean-pooling these arrays reproduces the old vector, so nothing is lost. The filenames
+        # deliberately differ from the old `frontier_{tag}.npz`: extract_set() resumes from whatever
+        # store sits at the output path, so reusing the old name would load the pooled 1536-d
+        # entries, skip every clip as "already cached", and silently yield a mixed-format file.
+        paths = [out / f"frontier_{tag}_rgb.npz", out / f"frontier_{tag}_diff_a10.npz"]
+        concat = False
 
     print(f"set={args.set}  profile={tag}  videos={len(jobs)}  device={DEVICE}")
     extract_set(jobs, paths, crf, args.height, concat, args.bitrate)

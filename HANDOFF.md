@@ -192,6 +192,27 @@ roughly 1.5 hours of encoding. If they are missing, regenerate via `temporal_res
    describes the old 5-channel model as shipped.
 5. Sora 2 is the honest worst case and got worse: 0.65-0.80 AUC re-encoded, and its original
    frontier numbers were partly an encoding artefact.
+6. **OPEN (2026-11-01): the v2 caches were encoded MULTITHREADED; serving encodes `-threads 1`.**
+   `results/canonical/{indist,frontier}_h720_b8M*.npz` predate the x264 determinism fix (see
+   "Result 5" below — "deliberately NOT rebuilt"), and `artifacts/frozen_swag_v2/`'s threshold and
+   calibrator were fit on them. So "the threshold is applied at the encoding it was derived on" is
+   only approximately true: same profile, different (nondeterministic) bitstream. Measured on 17
+   frontier clips, one per generator folder, old cache vs deterministic re-extraction: features
+   differ by max |diff| 0.14-0.40 per dimension, **median relative L2 0.068** (vs 0.105 for the
+   whole pristine->canonical transcode effect), and the v2 raw score moves by median 0.003,
+   **max 0.072** (ray2), 0/17 verdict flips. Result 5's "residual offset (~0.001)" holds at the
+   AUC level (threading noise ~0.0005 AUC) but NOT per clip. Rebuilt `-threads 1` caches go to
+   `results/canonical_t1/` (old caches kept, v2 untouched); the AUC-level check is
+   `operating_point.py` on those caches vs 0.9579 / 0.8993. Whether v2 should be re-exported on
+   them is undecided.
+   **AUC-level check DONE (2026-11-01), passes.** Same command, same 5 seeds, same matched keys
+   (`--restrict-to-cache results/temporal_probe/features_seq_rgb.npz`, kept 2389 — the reference
+   reproduced bit-exactly from the old caches first). Frontier mean/min **0.9585 / 0.9024** vs
+   0.9579 / 0.8993; every per-generator |delta| <= 0.0031 and below that generator's own
+   across-split SD (0/33). Realised FPR at 5% target 5.97% vs 5.88%; frontier TPR@5% mean/min
+   0.823 / 0.637 vs 0.825 / 0.610. 28/33 deltas are positive, but per-generator AUCs share one fit
+   and one real test set per split, so that is not 33 independent signs. Result:
+   `results/operating_point/operating_point_both_canonical_t1_matched.json`.
 
 ### Traps that have already bitten, do not re-learn them
 

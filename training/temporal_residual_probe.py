@@ -66,16 +66,20 @@ OUT_DIR = Path("results/temporal_probe")
 ARMS = ("seq_rgb", "seq_diff")
 
 
-def seq_videos(manifest):
+def seq_videos(manifest, seq_root: Path = SEQ_ROOT):
     """Sequence-manifest videos mapped onto the main manifest's keys.
 
-    `data/features_seq/` mirrors `data/features/`'s directory layout, so the mapping is a path
-    swap. One stray directory (`real/sample`) has no manifest entry and is dropped.
+    Sequence dumps mirror `data/features/` under `.../frames/...`, whether the root is
+    `data/features_seq` or `data/features_seq_l16`. Map via the `/frames/` suffix so an
+    `_l16` suffix cannot produce `data/features_l16/...`.
     """
-    seq = json.loads((SEQ_ROOT / "sequence_manifest.json").read_text())["videos"]
+    seq = json.loads((seq_root / "sequence_manifest.json").read_text())["videos"]
     out = {}
     for seq_path in sorted(seq):
-        key = seq_path.replace("features_seq", "features")
+        idx = seq_path.find("/frames/")
+        if idx < 0:
+            continue
+        key = "data/features" + seq_path[idx:]
         if key in manifest:
             out[key] = seq_path
     return out
@@ -139,12 +143,23 @@ def main():
     ap.add_argument("--alpha", type=float, default=10.0, help="difference amplification factor")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--C", type=float, default=1.0)
+    ap.add_argument("--seq-root", type=Path, default=SEQ_ROOT,
+                    help="frame dump root (data/features_seq_l16 for the L=16 ablation)")
+    ap.add_argument("--out-dir", type=Path, default=OUT_DIR,
+                    help="npz cache directory (results/temporal_probe_l16 for L=16)")
+    ap.add_argument("--extract-only", action="store_true",
+                    help="write the feature cache and exit (skip LOGO probe)")
     args = ap.parse_args()
 
     manifest = load_manifest()
-    vid_paths = seq_videos(manifest)
+    vid_paths = seq_videos(manifest, args.seq_root)
     tag = args.arm if args.arm == "seq_rgb" else f"{args.arm}_a{args.alpha:g}"
-    feats = extract(args.arm, vid_paths, OUT_DIR / f"features_{tag}.npz", args.alpha)
+    out_dir = args.out_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
+    feats = extract(args.arm, vid_paths, out_dir / f"features_{tag}.npz", args.alpha)
+    if args.extract_only:
+        print(f"extract-only: {len(feats)} videos -> {out_dir / f'features_{tag}.npz'}")
+        return
 
     by_gen = get_videos_by_generator({k: manifest[k] for k in feats})
     gens = sorted(g for g in by_gen if g != "real")
@@ -176,8 +191,8 @@ def main():
                "n_videos": len(feats), "per_generator": results,
                "mean_auc": float(np.mean(aucs)), "median_auc": float(np.median(aucs)),
                "std_auc": float(np.std(aucs))}
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    (OUT_DIR / f"probe_{tag}_seed{args.seed}.json").write_text(json.dumps(payload, indent=2))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / f"probe_{tag}_seed{args.seed}.json").write_text(json.dumps(payload, indent=2))
 
     print(f"\n  MEAN AUC = {payload['mean_auc']:.4f}   median = {payload['median_auc']:.4f}   "
           f"std = {payload['std_auc']:.4f}")

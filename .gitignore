@@ -26,3 +26,8 @@ __pycache__/
 
 # macOS noise
 .DS_Store
+
+# Personal planning notes. The reasons for each experiment belong in the report,
+# not in files a course submission would ship.
+docs/CS230_DECISION_LOG.md
+docs/M3_ENCODER_SCALING.md

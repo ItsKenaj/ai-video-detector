@@ -6,6 +6,10 @@ this project, and what was actually taken from each. Kept separate from
 about *other people's* work we drew on or compared against. Add to it whenever new
 outside material informs a decision; don't let citations live only in chat history.
 
+**CS 230 experimental decisions** (why this arm, what we expected, based on what,
+what it measured) live in [`docs/CS230_DECISION_LOG.md`](CS230_DECISION_LOG.md).
+Update that file when a new bake-off JSON lands; do not invent outcomes.
+
 ## Datasets
 
 | Source | Link | Used for | License |

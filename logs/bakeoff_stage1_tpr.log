@@ -1,0 +1,34 @@
+Temporal-head bake-off on frozen feature caches.
+Literature: DeCoF; He et al. / MPF-Net; D3; ReStraV.
+seeds=[42, 123, 7, 2024, 31337]  heads=['b2', 'm1a']
+caches: rgb=results/temporal_probe/features_seq_rgb.npz  dif=results/temporal_probe/features_seq_diff_a10.npz
+        frontier_rgb=results/canonical/frontier_pristine_rgb.npz  frontier_dif=results/canonical/frontier_pristine_diff_a10.npz
+train cache: 2389 videos with both rgb+diff (rgb=features_seq_rgb.npz, dif=features_seq_diff_a10.npz)
+frontier cache: 1786 rgb / 1786 diff (frontier_pristine_rgb.npz)
+
+-- B2: frozen SWAG + LR, both=RGB‖diff mean-pooled (served baseline) --
+  frontier generators (17): Sora2-it2v, Sora2-it2v-nowatermark, Sora2-t2v, alpha, hunyuan, kling-v2.1-master, marey, mochi-1, pika, pika2.2, ray2, seedance-1-pro, sora, veo2, veo3, veo31, wan2.1
+  [b2] seed=42: frontier mean=0.9499  min=0.8375 (Sora2-it2v-nowatermark)  TPR@5%FPR mean=0.8186 min=0.5464
+  [b2] seed=123: frontier mean=0.9556  min=0.8485 (Sora2-it2v-nowatermark)  TPR@5%FPR mean=0.7696 min=0.3505
+  [b2] seed=7: frontier mean=0.9630  min=0.8873 (Sora2-it2v-nowatermark)  TPR@5%FPR mean=0.8416 min=0.5361
+  [b2] seed=2024: frontier mean=0.9524  min=0.8585 (Sora2-it2v-nowatermark)  TPR@5%FPR mean=0.7868 min=0.4433
+  [b2] seed=31337: frontier mean=0.9536  min=0.8750 (Sora2-it2v-nowatermark)  TPR@5%FPR mean=0.8477 min=0.5773
+  B2 aggregate: frontier mean=0.9549  min=0.8614  worst=Sora2-it2v-nowatermark
+  B2 TPR@5%FPR: mean=0.8129  min=0.4907  worst=Sora2-it2v-nowatermark
+
+-- M1a: mean-pool → MLP (capacity control; order destroyed) --
+  device=mps  diff_branch=yes
+  Scramble: permute RGB frame order at test.
+  [m1a] seed=42: frontier mean=0.9632  min=0.8636 (Sora2-it2v-nowatermark)  scramble_mean=0.9632  Δ=+0.0000  TPR@5%FPR mean=0.8076 min=0.5155  val_auc=0.9876
+  [m1a] seed=123: frontier mean=0.9627  min=0.8673 (Sora2-it2v-nowatermark)  scramble_mean=0.9627  Δ=+0.0000  TPR@5%FPR mean=0.8411 min=0.4639  val_auc=0.9853
+  [m1a] seed=7: frontier mean=0.9707  min=0.8967 (Sora2-it2v-nowatermark)  scramble_mean=0.9707  Δ=+0.0000  TPR@5%FPR mean=0.8666 min=0.6082  val_auc=0.9855
+  [m1a] seed=2024: frontier mean=0.9653  min=0.8746 (Sora2-it2v-nowatermark)  scramble_mean=0.9653  Δ=+0.0000  TPR@5%FPR mean=0.8183 min=0.4742  val_auc=0.9851
+  [m1a] seed=31337: frontier mean=0.9621  min=0.8879 (Sora2-it2v-nowatermark)  scramble_mean=0.9621  Δ=+0.0000  TPR@5%FPR mean=0.8956 min=0.6804  val_auc=0.9922
+  m1a aggregate: frontier mean=0.9648  min=0.8780  worst=Sora2-it2v-nowatermark
+  m1a TPR@5%FPR: mean=0.8458  min=0.5485  worst=Sora2-it2v-nowatermark
+  m1a scramble:   frontier mean=0.9648  Δ(order−scrambled)=+0.0000
+
+-- paired seed tests (shared real-test caveat) --
+  m1a−b2: mean_Δ=+0.0099  wins=5/5  wilcoxon_p=0.0625
+
+  wrote results/temporal_head/bakeoff_stage1_tpr.json

@@ -123,7 +123,7 @@ def walk(video_dir, label):
                 yield Path(root) / f, label, os.path.relpath(root, video_dir), Path(f).stem
 
 
-def load_true_labels():
+def load_true_labels(out_root: Path):
     """Authoritative label per video, keyed by the extracted-frame directory.
 
     The directory tree is NOT a reliable label source: `data/synthetic/deepaction_v1/Pexels/`
@@ -134,7 +134,7 @@ def load_true_labels():
 
     `splits/video_manifest.json` has them right, so use it as the source of truth and treat the
     directory only as a fallback. Keys there are `data/features/frames/...`; this script writes
-    `data/features_seq/frames/...`, so the two differ by one path component.
+    `{out_root}/frames/...`, so we remap the features/ prefix onto out_root.
 
     No result was ever affected -- every training/eval script joins on the video manifest rather
     than on this script's output -- but the sequence manifest is the obvious thing to read a label
@@ -144,7 +144,8 @@ def load_true_labels():
     if not path.exists():
         print("  WARNING: splits/video_manifest.json missing; falling back to directory labels")
         return {}
-    return {d["video_id"].replace("data/features/", "data/features_seq/"): d["label"]
+    root = str(out_root).rstrip("/") + "/"
+    return {d["video_id"].replace("data/features/", root): d["label"]
             for d in json.loads(path.read_text())}
 
 
@@ -153,15 +154,17 @@ def main():
     ap.add_argument("--seq-len", type=int, default=SEQ_LEN)
     ap.add_argument("--target-fps", type=float, default=TARGET_FPS)
     ap.add_argument("--seed", type=int, default=SEED)
+    ap.add_argument("--out-root", default=OUT_ROOT,
+                    help="frame dump root; use data/features_seq_l16 for L=16 so L=8 stays locked")
     ap.add_argument("--dry-run", action="store_true",
                     help="report how many videos can supply the sequence, extract nothing")
     args = ap.parse_args()
 
     rng = random.Random(args.seed)
-    out_root = Path(OUT_ROOT)
+    out_root = Path(args.out_root)
     index, skipped = {}, []
     counts = {"real": 0, "synthetic": 0}
-    true_labels = load_true_labels()
+    true_labels = load_true_labels(out_root)
     relabelled = 0          # count of videos whose directory disagrees with the manifest
     # Previous manifest, if any -- read so a resumed run can preserve each video's original random
     # start offset instead of inventing a new one that does not match the frames on disk.

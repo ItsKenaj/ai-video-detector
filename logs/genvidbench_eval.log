@@ -1,0 +1,9 @@
+local-overlap generators (10): Pika, ModelScope, Text2VideoZero, VideoCrafter2, StableDiffusion, ZeroScope, SVD, Latte, SEINE, DynamicCrafter
+  seed=42: mean_auc=0.9135  mean_tpr@5%=0.6667
+  seed=123: mean_auc=0.9442  mean_tpr@5%=0.7733
+  seed=7: mean_auc=0.9225  mean_tpr@5%=0.7000
+  seed=2024: mean_auc=0.9128  mean_tpr@5%=0.7067
+  seed=31337: mean_auc=0.9290  mean_tpr@5%=0.7400
+
+summary mean_auc=0.9244  mean_tpr@5%=0.7173
+wrote results/genvidbench/secondary_local_overlap.json
