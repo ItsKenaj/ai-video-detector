@@ -2,12 +2,8 @@
 % (Menu in the top left > Settings > Compiler).
 
 % Gemini theme - Stanford fork
-
 \documentclass[final]{beamer}
 
-% ====================
-% Packages
-% ====================
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage[size=custom,width=120,height=72,scale=1.0]{beamerposter}
@@ -19,9 +15,6 @@
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.17}
 
-% ====================
-% Lengths
-% ====================
 \newlength{\sepwidth}
 \newlength{\colwidth}
 \setlength{\sepwidth}{0.025\paperwidth}
@@ -29,28 +22,19 @@
 
 \newcommand{\separatorcolumn}{\begin{column}{\sepwidth}\end{column}}
 
-% ====================
-% Title
-% ====================
-\title{Detecting AI-Generated Videos Using Spatial \& Frequency-Domain Forensics}
+\title{Reading Frames in Order Doesn't Help:\\
+Frozen-Feature AI-Video Detection on 17 Unseen Generators}
 \author{Kenaj Washington}
 \institute[shortinst]{Department of Computer Science, Stanford University}
 
-% ====================
-% Footer
-% ====================
 \footercontent{
-  CS229: Machine Learning \hfill
-  Fall 2025 \hfill
+  CS230: Deep Learning \hfill
+  Fall 2026 \hfill
   \href{mailto:kkenajj@stanford.edu}{kkenajj@stanford.edu}
 }
 
-% ====================
-% Body
-% ====================
 \begin{document}
 
-% Stanford Logo
 \addtobeamertemplate{headline}{}
 {
     \begin{tikzpicture}[remember picture,overlay]
@@ -63,220 +47,117 @@
 \begin{columns}[t]
 \separatorcolumn
 
-% ====================
 % COLUMN 1
-% ====================
 \begin{column}{\colwidth}
 
-  \begin{block}{\Large Motivation}
-    AI video generators like Sora, Veo, and RunwayML have rapidly improved, producing synthetic clips that are nearly indistinguishable from real footage to the human eye. This advancement raises serious concerns about misinformation and media authenticity in an era of social media virality.
-    
-    \vspace{0.5em}
-    While most prior work focuses on \textbf{deepfake face manipulation} (swapping faces in existing videos), we study a harder and less-explored problem: detecting \textbf{entirely AI-generated videos} where the whole scene is synthetic and there is no ``real'' original to compare against.
-    
-    \vspace{0.5em}
-    \textbf{Key Question:} Can frequency-domain forensic signals---which have proven effective for detecting GAN-generated images---reliably separate real videos from those produced by modern video generators?
+  \begin{block}{\Large Problem}
+    New commercial video generators ship constantly. A detector that only works on
+    its training generators is not deployable. The question that matters is
+    transfer to \textbf{unseen} systems (Sora, Kling, Veo,~$\ldots$).
+
+    \vspace{0.4em}
+    \textbf{Audit hook:} an earlier CS229 detector scored 0.979 AUC
+    in-distribution. After fixing labels/sampling bugs, leave-one-generator-out
+    and frontier eval showed much weaker transfer---and that frequency channels
+    / optical flow were not the answer.
   \end{block}
 
-  \begin{alertblock}{\Large Main Results}
-    \begin{center}
-    \textbf{\LARGE 97.9\% AUC} \hspace{2em} \textbf{\LARGE 85.6\% Cross-Gen}
-    
-    \vspace{0.1em}
-    \normalsize video-level detection \hspace{3em} unseen generators
-    \end{center}
-    
+  \begin{block}{\Large Setup}
+    Frozen ViT-B/16 SWAG features on $L{=}8$ contiguous frames + amplified
+    adjacent-frame diffs ($\alpha{=}10$). Only the \emph{head} changes.
+
     \vspace{0.3em}
-    \textbf{Key Findings:}
-    \begin{itemize}
-      \item FFT + Residual features give \textbf{+13.8\% AUC} over RGB alone
-      \item Model \textbf{generalizes} to unseen generators
-      \item Optical flow \textit{hurt} performance in all experiments
-    \end{itemize}
+    \textbf{Train:} 2{,}393 clips (16 generators). \textbf{Eval:} 1{,}786 frontier
+    clips / 17 commercial generators (never used for fitting).
+
+    \vspace{0.3em}
+    Nested heads: M1a (avg$\rightarrow$MLP) rules out capacity; M1b (attention)
+    rules out smarter pooling; M1c (transformer + positions) is the only head
+    that can use order. Scramble control at test.
+  \end{block}
+
+  \begin{block}{\Large Pipeline}
+    \centering
+    \includegraphics[width=0.95\linewidth]{../cs230/final/figures/pipeline_real_vs_ai.png}
+  \end{block}
+
+\end{column}
+\separatorcolumn
+
+% COLUMN 2
+\begin{column}{\colwidth}
+
+  \begin{alertblock}{\Large Main Result}
+    \begin{center}
+    \textbf{Order does not help.}\\[0.3em]
+    Best model: small MLP on averaged features\\
+    \textbf{0.965 / 0.878} frontier mean / min AUC
+    \end{center}
+    \vspace{0.2em}
+    Transformer + positions: 0.925 / 0.754; scramble $\Delta{\approx}0$
+    (never learned order). M1a beats B2 on 5/5 seeds ($\Delta{+}0.010$).
   \end{alertblock}
 
-  \begin{block}{\Large Dataset}
-    \textbf{200 video clips:} 100 Real (Kinetics) + 100 Synthetic (DeepAction)
-    
-    \vspace{0.3em}
-    \textbf{7 Generators:} Stable Diffusion, RunwayML, Veo, CogVideoX-5B, VideoPoet, BDAnimateDiffLightning, Pexels AI
-    
-    \vspace{0.3em}
-    \textbf{Sampling:} Every 10th frame \quad \textbf{Resolution:} 224$\times$224 \quad \textbf{Split:} 70/15/15
-  \end{block}
-
-  \begin{block}{\Large Feature Visualization}
-    Our forensic features capture subtle artifacts invisible to humans but learnable by neural networks.
-    
-    
-    \vspace{0.1em}
-    \begin{columns}[T]
-      \begin{column}{0.48\linewidth}
-        \centering
-        \includegraphics[width=2\linewidth, height=6cm, keepaspectratio]{fft_comparison.png}
-        
-        \small\textbf{FFT Spectrum}
-      \end{column}
-      \begin{column}{0.48\linewidth}
-        \centering
-        \includegraphics[width=2\linewidth, height=6cm, keepaspectratio]{residual_comparison.png}
-        
-        \small\textbf{Residual Maps}
-      \end{column}
-    \end{columns}
-    
-    \vspace{0.1em}
-    \begin{center}
-      \includegraphics[width=.5\linewidth, height=6.5cm, keepaspectratio]{flow_comparison.png}
-      
-      \small\textbf{Optical Flow} (top: real, bottom: synthetic)
-    \end{center}
-  \end{block}
-
-\end{column}
-\separatorcolumn
-
-% ====================
-% COLUMN 2
-% ====================
-\begin{column}{\colwidth}
-
-  \begin{block}{\Large Model Architecture \& Training}
-    \textbf{Base Architecture:} ResNet-18 (ImageNet pretrained)
-    \begin{itemize}
-      \item Modified first conv layer to accept $C$ input channels
-      \item Early fusion: concatenate features $\rightarrow$ single backbone $\rightarrow$ sigmoid
-    \end{itemize}
-    
-    \vspace{0.3em}
-    \textbf{Three Model Variants:}
-    \begin{enumerate}
-      \item \textbf{RGB Only (3ch):} Standard RGB pixels
-      \item \textbf{RGB+FFT+Residual (5ch):} + frequency \& noise features
-      \item \textbf{Full (7ch):} + optical flow (2ch)
-    \end{enumerate}
-    
-    \vspace{0.3em}
-    \textbf{Training Setup:}
-    \begin{itemize}
-      \item Binary cross-entropy loss, Adam optimizer ($\text{lr}=10^{-4}$)
-      \item 5 epochs, batch size 16
-      \item Frame-level training, video-level inference (mean pooling)
-    \end{itemize}
-    
-    \textbf{Baseline:} Logistic Regression on 8 hand-crafted statistics.
-  \end{block}
-
-  \begin{block}{\Large Why AUC?}
-    We use \textbf{Area Under the ROC Curve (AUC)} as our primary metric because it measures ranking quality independent of threshold selection.
-    
-    \vspace{0.3em}
-    \textbf{Interpretation:} AUC represents the probability that a randomly chosen synthetic video scores higher than a randomly chosen real video. Our 97.9\% AUC means the model correctly ranks synthetic above real 97.9\% of the time.
-    
-    \vspace{0.3em}
-    \textbf{Advantages over Accuracy:}
-    \begin{itemize}
-      \item Threshold-independent evaluation
-      \item Handles class imbalance (real-world has more real videos)
-      \item Standard metric in detection literature for comparability
-    \end{itemize}
-  \end{block}
-
-  \begin{block}{\Large Ablation Results}
-    \begin{table}
-      \centering
-      \begin{tabular}{lccc}
-        \toprule
-        \textbf{Model} & \textbf{Ch.} & \textbf{AUC} & \textbf{Acc.} \\
-        \midrule
-        Logistic Regression & 8* & 0.733 & 0.645 \\
-        ResNet18 (RGB only) & 3 & 0.842 & 0.742 \\
-        \textbf{ResNet18 (+FFT+Res)} & \textbf{5} & \textbf{0.979} & \textbf{0.903} \\
-        ResNet18 (+Flow) & 7 & 0.950 & 0.774 \\
-        \bottomrule
-      \end{tabular}
-    \end{table}
-    
-    \begin{itemize}
-      \item FFT + Residual: \textbf{+13.7\%} AUC over RGB alone
-      \item Optical flow \textit{hurts} by 2.9\%
-      \item Deep features outperform hand-crafted by +24.6\%
-    \end{itemize}
-  \end{block}
-
-\end{column}
-\separatorcolumn
-
-% ====================
-% COLUMN 3
-% ====================
-\begin{column}{\colwidth}
-
-  \begin{block}{\Large Cross-Generator Generalization}
-    \textbf{Leave-one-out:} Train on 6 generators, test on held-out generator.
-    
+  \begin{block}{\Large Bake-off (5 seeds)}
     \begin{table}
       \centering
       \small
       \begin{tabular}{lcc}
         \toprule
-        \textbf{Held-Out Generator} & \textbf{AUC} & \textbf{Acc} \\
+        Method & Mean / Min & Scramble $\Delta$ \\
         \midrule
-        BDAnimateDiffLightning & 0.610 & 0.625 \\
-        CogVideoX5B & 0.812 & 0.750 \\
-        Pexels & 0.929 & 0.792 \\
-        RunwayML & 0.881 & 0.813 \\
-        \textbf{StableDiffusion} & \textbf{0.950} & \textbf{0.854} \\
-        Veo & 0.931 & 0.813 \\
-        VideoPoet & 0.881 & 0.813 \\
-        \midrule
-        \textbf{Average} & \textbf{0.856} & -- \\
+        B1 RGB avg + LR & 0.936 / 0.842 & --- \\
+        B2 RGB$\|$diff + LR & 0.955 / 0.861 & --- \\
+        B3 D3 / ReStraV & ${\sim}0.59$ / ${\sim}0.25$ & --- \\
+        \textbf{M1a MLP} & \textbf{0.965 / 0.878} & 0 \\
+        M1c transformer & 0.925 / 0.754 & ${\approx}0$ \\
+        M2 CA fusion & 0.960 / 0.866 & 0 \\
         \bottomrule
       \end{tabular}
     \end{table}
-    
-    \textbf{Insight:} FFT+Residual captures generator-agnostic artifacts. BDAnimateDiff hardest to detect (0.61)---may have unique generation process.
+    $L{=}16$: floor rises (B2 min 0.893) but M1c still loses and
+    scramble $\Delta{\approx}0$. ViT-L/16 ImageNet (M3) \emph{loses} to SWAG
+    (B2 0.899 / 0.842)---pretraining data $>$ size.
   \end{block}
 
-  \begin{block}{\Large Optical Flow Analysis}
-    \textbf{Hypothesis:} Flow fails due to mixed generator training---different temporal signatures cancel out.
-    
-    \vspace{0.3em}
-    \textbf{Experiment:} Test flow in both multi-gen and single-gen settings.
-    
-    \begin{table}
-      \centering
-      \begin{tabular}{lcc}
-        \toprule
-        \textbf{Training Setup} & \textbf{No Flow (5ch)} & \textbf{+Flow (7ch)} \\
-        \midrule
-        Multi-Gen (Leave-1-Out) & 85.6\% & 84.4\% \\
-        Single-Gen $\rightarrow$ Cross & 74.9\% & 67.5\% \\
-        \bottomrule
-      \end{tabular}
-    \end{table}
-    
-    \textbf{Finding:} Flow hurts in \textit{both} settings ($-1.2\%$ multi-gen, $-7.4\%$ single-gen). Modern generators have good temporal coherence---flow adds noise rather than signal.
+  \begin{block}{\Large Operating point}
+    Quote \textbf{TPR@5\%FPR}, not AUC alone.\\
+    M1a: mean TPR 0.85; unwatermarked Sora~2 ${\approx}0.55$.\\
+    Safe failure mode under compression: misses AI, does not raise FPR.
   \end{block}
 
-  \begin{block}{\Large Conclusion \& Future Work}
-    \textbf{Conclusions:}
+\end{column}
+\separatorcolumn
+
+% COLUMN 3
+\begin{column}{\colwidth}
+
+  \begin{block}{\Large Where it breaks}
+    \textbf{Sora~2} is the hard case under both AUC and TPR.\\
+    \textbf{D3 inversion:} Sora~2 variants score ${\sim}0.23$--$0.40$ AUC while
+    other gens sit ${\sim}0.55$--$0.77$---hand-built temporal stats can flip sign
+    across generators. That is why B3 fails.
+  \end{block}
+
+  \begin{block}{\Large Takeaways}
     \begin{itemize}
-      \item FFT + Residual features are \textbf{highly effective} (97.9\% AUC)
-      \item Good cross-generator generalization (85.6\% avg AUC)
-      \item Optical flow consistently hurts---modern generators have good temporal coherence
-      \item Multi-gen training (85.6\%) outperforms single-gen (74.9\%)
+      \item Representation over readout: order-aware heads on CLS trajectories
+            do not beat averaging.
+      \item Diff branch helps frontier more than in-distribution (locked B2).
+      \item Encoder scale without stronger pretraining does not help (ViT-L IN1K).
     \end{itemize}
-    
-    \textbf{Future Work:} Larger datasets to reduce flow variance, compression robustness, video transformers for temporal modeling.
+  \end{block}
+
+  \begin{block}{\Large Next}
+    Patch-level velocity readout (V-PVP): forensic signal may live in patch
+    tokens that CLS pooling throws away. Matched-real frontier sets. Stronger
+    foundation encoders (CLIP / DINOv3) under the same protocol.
   \end{block}
 
   \begin{block}{\Large References}
     \small
-    [1] Durall et al.\ CVPR 2020 \quad [2] Frank et al.\ ICML 2020 \quad [3] Chang et al.\ arXiv 2024
-    
-    \vspace{0.2em}
-    \textbf{Code:} github.com/kkenajj/ai-video-detector
+    DeCoF arXiv:2402.02085 \quad He et al.\ arXiv:2405.04133\\
+    SWAG CVPR 2022 \quad D3 ICCV 2025 \quad V-PVP arXiv:2607.15321
   \end{block}
 
 \end{column}

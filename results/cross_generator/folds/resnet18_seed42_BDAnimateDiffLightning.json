@@ -1,0 +1,6 @@
+{
+  "generator": "BDAnimateDiffLightning",
+  "auc": 0.9525104953820319,
+  "accuracy": 0.8792372881355932,
+  "n_test_videos": 472
+}

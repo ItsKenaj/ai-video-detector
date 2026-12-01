@@ -1,0 +1,52 @@
+{
+  "paired_tests": [
+    {
+      "a": "m1a",
+      "b": "b2",
+      "seeds": [
+        7,
+        42,
+        123,
+        2024,
+        31337
+      ],
+      "per_seed_diff_mean_auc": {
+        "7": 0.00765860755661385,
+        "42": 0.013322796535221615,
+        "123": 0.0070582077158254375,
+        "2024": 0.01288596574648393,
+        "31337": 0.008564337937739697
+      },
+      "mean_diff": 0.009897983098376906,
+      "n_a_wins": 5,
+      "n_b_wins": 0,
+      "wilcoxon_stat": 0.0,
+      "wilcoxon_p": 0.0625,
+      "caveat": "splits share one real test set per seed; wins are not fully independent"
+    },
+    {
+      "a": "m2",
+      "b": "m1a",
+      "seeds": [
+        7,
+        42,
+        123,
+        2024,
+        31337
+      ],
+      "per_seed_diff_mean_auc": {
+        "7": -0.0018156683844550159,
+        "42": -0.00499133264701257,
+        "123": -0.005142369626573884,
+        "2024": -0.004756854686935208,
+        "31337": -0.006515532899218579
+      },
+      "mean_diff": -0.004644351648839052,
+      "n_a_wins": 0,
+      "n_b_wins": 5,
+      "wilcoxon_stat": 0.0,
+      "wilcoxon_p": 0.0625,
+      "caveat": "splits share one real test set per seed; wins are not fully independent"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "generator": "ModelScope",
+  "auc": 0.7977162048698573,
+  "accuracy": 0.8389830508474576,
+  "n_test_videos": 472
+}

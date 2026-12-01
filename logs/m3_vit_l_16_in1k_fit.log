@@ -1,0 +1,29 @@
+Temporal-head bake-off on frozen feature caches.
+Literature: DeCoF; He et al. / MPF-Net; D3; ReStraV.
+seeds=[42, 123, 7, 2024, 31337]  heads=['b2', 'm1a']
+caches: rgb=results/m3/vit_l_16_in1k/indist_rgb.npz  dif=results/m3/vit_l_16_in1k/indist_diff_a10.npz
+        frontier_rgb=results/m3/vit_l_16_in1k/frontier_rgb.npz  frontier_dif=results/m3/vit_l_16_in1k/frontier_diff_a10.npz
+train cache: 2393 videos with both rgb+diff (rgb=indist_rgb.npz, dif=indist_diff_a10.npz)
+frontier cache: 1786 rgb / 1786 diff (frontier_rgb.npz)
+
+-- B2: frozen SWAG + LR, both=RGB‖diff mean-pooled (served baseline) --
+  frontier generators (17): Sora2-it2v, Sora2-it2v-nowatermark, Sora2-t2v, alpha, hunyuan, kling-v2.1-master, marey, mochi-1, pika, pika2.2, ray2, seedance-1-pro, sora, veo2, veo3, veo31, wan2.1
+  [b2] seed=42: frontier mean=0.8872  min=0.8234 (kling-v2.1-master)
+  [b2] seed=123: frontier mean=0.9128  min=0.8573 (kling-v2.1-master)
+  [b2] seed=7: frontier mean=0.8999  min=0.8413 (ray2)
+  [b2] seed=2024: frontier mean=0.8894  min=0.8475 (kling-v2.1-master)
+  [b2] seed=31337: frontier mean=0.9034  min=0.8422 (ray2)
+  B2 aggregate: frontier mean=0.8985  min=0.8423  worst=ray2
+
+-- M1a: mean-pool → MLP (capacity control; order destroyed) --
+  device=mps  diff_branch=yes
+  Scramble: permute RGB frame order at test.
+  [m1a] seed=42: frontier mean=0.9077  min=0.8479 (ray2)  scramble_mean=0.9077  Δ=+0.0000  val_auc=0.9689
+  [m1a] seed=123: frontier mean=0.9241  min=0.8730 (ray2)  scramble_mean=0.9241  Δ=+0.0000  val_auc=0.9769
+  [m1a] seed=7: frontier mean=0.9104  min=0.8468 (ray2)  scramble_mean=0.9104  Δ=+0.0000  val_auc=0.9630
+  [m1a] seed=2024: frontier mean=0.9066  min=0.8643 (ray2)  scramble_mean=0.9066  Δ=+0.0000  val_auc=0.9631
+  [m1a] seed=31337: frontier mean=0.9151  min=0.8484 (ray2)  scramble_mean=0.9151  Δ=+0.0000  val_auc=0.9834
+  m1a aggregate: frontier mean=0.9128  min=0.8561  worst=ray2
+  m1a scramble:   frontier mean=0.9128  Δ(order−scrambled)=+0.0000
+
+  wrote results/temporal_head/bakeoff_m3_vit_l_16_in1k.json

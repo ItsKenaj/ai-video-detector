@@ -1,0 +1,33 @@
+[mov,mp4,m4a,3gp,3g2,mj2 @ 0x134e9bfc0] moov atom not found
+OpenCV: Couldn't read video stream from file "data/real/kinetics_full/sample_0076.mp4"
+[mov,mp4,m4a,3gp,3g2,mj2 @ 0x13616a0a0] moov atom not found
+OpenCV: Couldn't read video stream from file "data/real/kinetics_full/sample_0467.mp4"
+[mov,mp4,m4a,3gp,3g2,mj2 @ 0x173b05a50] moov atom not found
+OpenCV: Couldn't read video stream from file "data/real/kinetics_full/sample_0523.mp4"
+[mov,mp4,m4a,3gp,3g2,mj2 @ 0x134e9e830] moov atom not found
+OpenCV: Couldn't read video stream from file "data/real/kinetics_full/sample_0542.mp4"
+[mov,mp4,m4a,3gp,3g2,mj2 @ 0x173b05a50] moov atom not found
+OpenCV: Couldn't read video stream from file "data/real/kinetics_full/sample_0738.mp4"
+[mov,mp4,m4a,3gp,3g2,mj2 @ 0x170832a00] moov atom not found
+OpenCV: Couldn't read video stream from file "data/real/kinetics_full/sample_0913.mp4"
+[mov,mp4,m4a,3gp,3g2,mj2 @ 0x173b05a50] moov atom not found
+OpenCV: Couldn't read video stream from file "data/real/kinetics_full/sample_0930.mp4"
+[mov,mp4,m4a,3gp,3g2,mj2 @ 0x1739046c0] moov atom not found
+OpenCV: Couldn't read video stream from file "data/real/kinetics_full/sample_1051.mp4"
+  ...200 videos extracted
+  ...400 videos extracted
+  ...600 videos extracted
+  ...800 videos extracted
+  ...1000 videos extracted
+  ...1200 videos extracted
+  ...1400 videos extracted
+  ...1600 videos extracted
+  ...1800 videos extracted
+  ...2000 videos extracted
+  ...2200 videos extracted
+
+seq_len=16 target_fps=8.0
+  usable : 2318  (real 1194, synthetic 1124)
+  skipped: 84  (too short to supply 16 frames)
+  relabelled from manifest: 75 (videos whose directory disagrees with splits/video_manifest.json)
+  wrote data/features_seq_l16/sequence_manifest.json

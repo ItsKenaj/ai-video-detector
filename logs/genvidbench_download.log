@@ -1,0 +1,5 @@
+fetch GenVidBench/Pair1_labels.txt
+  -> data/eval_genvidbench/labels/Pair1_labels.txt
+fetch GenVidBench/Pair2_labels.txt
+  -> data/eval_genvidbench/labels/Pair2_labels.txt
+wrote data/eval_genvidbench/download_meta.json
