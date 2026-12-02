@@ -38,6 +38,7 @@ We freeze a pretrained vision encoder on short contiguous clips and ask whether 
 On 17 commercial generators held out of training, a transformer with positional encodings does worse than a small MLP on averaged features, and shuffling the frames does not change its scores, so it never uses order.
 Hand-built temporal statistics are near chance and reverse on Sora~2.
 Swapping the encoder matters more than the head: ImageNet ViT-L underperforms SWAG, while CLIP ViT-L/14 raises frontier mean/min AUC from $0.955/0.861$ to $0.984/0.963$.
+Both encoders, however, flag about half of held-out cinematic stock footage as AI at a nominal 5\% false-positive rate, so a real set that looks like generated video is the main open problem.
 \end{abstract}
 
 \section{Introduction}
@@ -160,6 +161,10 @@ The MLP adds only $+0.002$ AUC over logistic regression once the embedding is st
 An initial extraction loaded the OpenAI weights with the wrong activation (GELU instead of QuickGELU; per-frame cosine to the correct features $0.87$--$0.94$). All CLIP numbers here use the corrected model; the mean AUC barely moved, but worst-case TPR on Sora~2 fell 5--9 points.
 CLIP is not reading the Sora~2 watermark: unwatermarked Sora~2 is still its hardest generator ($0.963$), and the watermarked-minus-unwatermarked gap shrinks from $0.05$ under SWAG to $0.008$.
 CLIP's pretraining images were collected before any frontier generator was released, so these clips cannot be in its training data.
+The real class is a weakness for both encoders.
+Pexels stock footage is only 6\% of our reals, and at the 5\%-FPR threshold set on all real validation videos, B2 flags $36/85$ held-out Pexels clips under SWAG ($42\%$) and $42/85$ under CLIP ($49\%$), against $4\%$ of Kinetics clips for both (pooled over 5 splits that reshuffle the same 75 Pexels clips, so counts are not independent).
+With Pexels as the only negatives, mean frontier AUC falls to $0.82$ for SWAG and $0.90$ for CLIP.
+CLIP's lead survives, so its gain is not a content shortcut specific to CLIP, but our headline numbers are measured mostly against Kinetics and overstate performance on cinematic real footage.
 Size under weaker pretraining hurts; a different pretraining objective helps. That matches an earlier attribution that most of the frozen-encoder gain was pretraining data, not the ViT architecture.
 
 \paragraph{Two checks that did not become the main result.}
@@ -174,7 +179,8 @@ The largest gain is CLIP ViT-L/14 under the same mean-pool head, which points to
 A longer window does not change that conclusion.
 
 With more time we would run the full velocity-gated patch readout rather than hand-built velocity statistics, score the official GenVidBench split, and evaluate on frontier sets that include matched real video.
-We would also check whether CLIP's gain survives the same compression canonicalization used in deployment, and how much of it is content rather than generation artifacts: our reals are mostly Kinetics action footage, while frontier clips are prompted, cinematic content.
+We would also check whether CLIP's gain survives the same compression canonicalization used in deployment.
+The largest open problem is the real class: both encoders flag about half of held-out Pexels stock clips at a nominal 5\% FPR, so a real set that matches the look of generated video, and a test of whether the cause is content, color grading or encoding, are needed before these numbers describe deployment.
 We would not spend that time on a deeper transformer over SWAG CLS tokens.
 
 Code is available at: \url{https://github.com/ItsKenaj/ai-video-detector}.
