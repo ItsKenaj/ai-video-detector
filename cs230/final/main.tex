@@ -37,7 +37,7 @@ Detecting AI-generated video is most useful when the generator was never seen in
 We freeze a pretrained vision encoder on short contiguous clips and ask whether an order-aware head beats simple averaging of frame features.
 On 17 commercial generators held out of training, a transformer with positional encodings does worse than a small MLP on averaged features, and shuffling the frames does not change its scores, so it never uses order.
 Hand-built temporal statistics are near chance and reverse on Sora~2.
-Swapping the encoder matters more than the head: ImageNet ViT-L underperforms SWAG, while CLIP ViT-L/14 raises frontier mean/min AUC from $0.955/0.861$ to $0.982/0.963$.
+Swapping the encoder matters more than the head: ImageNet ViT-L underperforms SWAG, while CLIP ViT-L/14 raises frontier mean/min AUC from $0.955/0.861$ to $0.984/0.963$.
 \end{abstract}
 
 \section{Introduction}
@@ -155,10 +155,10 @@ The same hand-built statistic points opposite directions depending on the genera
 An $L{=}16$ window (84 short clips dropped) does not rescue order: B2 $0.955/0.893$, M1a $0.964/0.905$, M1c $0.930/0.829$, shuffle gap $\approx 0$.
 The floor rises a few points; the transformer still loses.
 ViT-L/16 trained on ImageNet-1k, same windows and heads, loses to SWAG-B/16 (B2 $0.899/0.842$, M1a $0.913/0.856$).
-CLIP ViT-L/14 wins: B2 $0.982/0.963$, M1a $0.983/0.960$, TPR@5\%FPR mean $0.95$ / min $0.86$.
-The MLP adds only $+0.002$ over logistic regression once the embedding is strong.
-% UPDATE these CLIP numbers after the QuickGELU re-extraction (see notes).
-CLIP is not reading the Sora~2 watermark: unwatermarked Sora~2 is still its hardest generator ($0.963$), and the watermarked-minus-unwatermarked gap shrinks from $0.05$ under SWAG to $0.012$.
+CLIP ViT-L/14 wins: B2 $0.984/0.963$, M1a $0.986/0.954$. For B2, TPR at 5\% FPR rises from mean $0.81$ / worst $0.49$ under SWAG to $0.95$ / $0.84$.
+The MLP adds only $+0.002$ AUC over logistic regression once the embedding is strong (4/5 seeds), and its worst-generator TPR is lower ($0.78$ vs $0.84$), so B2 is the safer CLIP readout at a fixed threshold.
+An initial extraction loaded the OpenAI weights with the wrong activation (GELU instead of QuickGELU; per-frame cosine to the correct features $0.87$--$0.94$). All CLIP numbers here use the corrected model; the mean AUC barely moved, but worst-case TPR on Sora~2 fell 5--9 points.
+CLIP is not reading the Sora~2 watermark: unwatermarked Sora~2 is still its hardest generator ($0.963$), and the watermarked-minus-unwatermarked gap shrinks from $0.05$ under SWAG to $0.008$.
 CLIP's pretraining images were collected before any frontier generator was released, so these clips cannot be in its training data.
 Size under weaker pretraining hurts; a different pretraining objective helps. That matches an earlier attribution that most of the frozen-encoder gain was pretraining data, not the ViT architecture.
 

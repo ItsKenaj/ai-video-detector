@@ -19,6 +19,9 @@ Usage:
   python -m training.extract_m3_features --encoder vit_l_16_in1k --set indist
   python -m training.extract_m3_features --encoder vit_l_16_in1k --set frontier
   python -m training.extract_m3_features --encoder clip_vit_l_14 --set indist
+  # corrected CLIP build (QuickGELU, matches the OpenAI weights); the output directory is
+  # results/m3/<encoder name>/, so this writes results/m3/clip_vit_l_14_quickgelu/
+  python -m training.extract_m3_features --encoder clip_vit_l_14_quickgelu --set indist
 """
 
 from __future__ import annotations
