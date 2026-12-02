@@ -32,7 +32,10 @@ TORCHVISION_ENCODERS = (
     "efficientnet_b0_in1k",
 )
 # Optional deps (open_clip / transformers); kept out of the serving import path until used.
-OPTIONAL_ENCODERS = ("clip_vit_l_14", "dinov3_vitl16")
+# clip_vit_l_14 is kept as-is so results/m3/clip_vit_l_14/ stays reproducible; it builds the
+# "ViT-L-14" config (GELU) around the OpenAI weights, which were trained with QuickGELU
+# (open_clip warns about the mismatch). clip_vit_l_14_quickgelu is the corrected build.
+OPTIONAL_ENCODERS = ("clip_vit_l_14", "clip_vit_l_14_quickgelu", "dinov3_vitl16")
 SUPPORTED_ENCODERS = TORCHVISION_ENCODERS + OPTIONAL_ENCODERS
 
 
@@ -74,6 +77,8 @@ def build_encoder(name):
         tf = w.transforms()
     elif name == "clip_vit_l_14":
         model, tf, dim = _build_clip_vit_l_14()
+    elif name == "clip_vit_l_14_quickgelu":
+        model, tf, dim = _build_clip_vit_l_14("ViT-L-14-quickgelu")
     elif name == "dinov3_vitl16":
         model, tf, dim = _build_dinov3_vitl16()
     else:
@@ -85,8 +90,14 @@ def build_encoder(name):
     return model, tf, dim
 
 
-def _build_clip_vit_l_14():
-    """OpenAI CLIP ViT-L/14 via open_clip (proposal M3). Lazy import."""
+def _build_clip_vit_l_14(model_name="ViT-L-14"):
+    """OpenAI CLIP ViT-L/14 via open_clip (proposal M3). Lazy import.
+
+    `model_name` selects the open_clip architecture config for the OpenAI weights.
+    The default "ViT-L-14" uses GELU; the OpenAI checkpoint was trained with QuickGELU, so
+    open_clip warns of a mismatch. "ViT-L-14-quickgelu" is the matching config. The default
+    is left unchanged so existing caches (results/m3/clip_vit_l_14/) remain reproducible.
+    """
     try:
         import open_clip
     except ImportError as e:
@@ -96,7 +107,7 @@ def _build_clip_vit_l_14():
         ) from e
 
     model, _, preprocess = open_clip.create_model_and_transforms(
-        "ViT-L-14", pretrained="openai"
+        model_name, pretrained="openai"
     )
     visual = model.visual
     visual.eval()
