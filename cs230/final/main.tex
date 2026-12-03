@@ -134,7 +134,7 @@ So these frozen features do not contain an order signal the transformer learns t
     \toprule
     Method & Frontier mean / min & Scramble $\Delta$ & Uses order? \\
     \midrule
-    B1 averaged RGB + LR                 & 0.936 / 0.842 & --- & no \\
+    B1 averaged RGB + LR                 & 0.936 / 0.841 & --- & no \\
     B2 averaged RGB$+$diffs + LR         & 0.955 / 0.861 & --- & no \\
     B3 D3 / ReStraV                      & 0.586 / 0.236 ; 0.592 / 0.275 & --- & hand-built \\
     M1a average $\rightarrow$ MLP        & \textbf{0.965 / 0.878} & $0$ & no \\
@@ -167,7 +167,7 @@ The floor rises a few points; the transformer still loses.
 ViT-L/16 trained on ImageNet-1k, same windows and heads, loses to SWAG-B/16 (B2 $0.899/0.842$, M1a $0.913/0.856$).
 CLIP ViT-L/14 wins: B2 $0.984/0.963$, M1a $0.986/0.954$ (Figure~\ref{fig:pergen}). For B2, TPR at 5\% FPR rises from mean $0.81$ / worst $0.49$ under SWAG to $0.95$ / $0.84$.
 The MLP adds only $+0.002$ AUC over logistic regression once the embedding is strong (4/5 seeds), and its worst-generator TPR is lower ($0.78$ vs $0.84$), so B2 is the safer CLIP readout at a fixed threshold.
-An initial extraction loaded the OpenAI weights with the wrong activation (GELU instead of QuickGELU; per-frame cosine to the correct features $0.87$--$0.94$). All CLIP numbers here use the corrected model; the mean AUC barely moved, but worst-case TPR on Sora~2 fell 5--9 points.
+An initial extraction loaded the OpenAI weights with the wrong activation (GELU instead of QuickGELU). All CLIP numbers here use the corrected model; the mean AUC barely moved, but worst-case TPR on Sora~2 fell 5--9 points.
 CLIP is not reading the Sora~2 watermark: unwatermarked Sora~2 is still its hardest generator ($0.963$), and the watermarked-minus-unwatermarked gap shrinks from $0.05$ under SWAG to $0.008$.
 CLIP's pretraining images were collected before any frontier generator was released, so these clips cannot be in its training data.
 The real class is a weakness for both encoders.
