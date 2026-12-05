@@ -1,3 +1,5 @@
+> **CS 230 graders:** start at [`cs230/README.md`](cs230/README.md). The CS 229 description below is kept for history; its 97.9% AUC was in-distribution, and the frequency features did not generalize to unseen generators.
+
 # AI Video Detector
 
 **Detecting AI-Generated Videos Using Spatial and Temporal Cues**  
