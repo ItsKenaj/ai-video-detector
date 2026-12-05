@@ -32,6 +32,7 @@ yarl>=1.9.4
 # ===== Machine learning / deep learning =====
 torch==2.5.0
 torchvision==0.20.0
+open_clip_torch   # CLIP ViT-L/14 encoder (CS 230 M3)
 torchaudio==2.5.0
 scikit-learn==1.5.2
 einops==0.8.1

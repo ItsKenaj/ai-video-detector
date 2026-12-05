@@ -49,7 +49,7 @@ The input to our algorithm is a short RGB video. We extract a fixed-length windo
 Prior spatial forensics---frequency residuals and optical flow stacked into a trained CNN---looked strong in-distribution and weak once the generator was held out~\cite{durall,resnet}.
 Recent detectors argue the remaining signal is temporal: consistency across neighboring frames~\cite{decof,he2024temporal,mpfnet}.
 Many of those methods still collapse each frame to one vector and then average, so ``temporal'' can mean ``frame-level in disguise''~\cite{decof}.
-Our core idea is to hold the frozen features fixed and change only the readout, with nested heads that can or cannot use order, plus a shuffle control.
+Our core idea is to hold the frozen features fixed and change only the readout (the head that turns frame embeddings into a score), with nested heads that can or cannot use order, plus a shuffle control.
 
 The main result is negative on order and positive on representation. On frozen SWAG features, averaging plus a small MLP is best ($0.965/0.878$ mean/worst AUC). The order-aware transformer is worse and shuffle-invariant. CLIP features, not a deeper head, produce the large gain.
 
@@ -61,21 +61,21 @@ We group prior work by what it treats as the signal.
 \paragraph{Spatial artifacts.}
 Image forensics often looks for frequency-domain fingerprints of generative models~\cite{durall}.
 Our earlier pipeline fused RGB, FFT, and high-frequency residuals in a ResNet-18~\cite{resnet} and tried optical flow as extra channels.
-Those channels helped in-distribution and failed under leave-one-generator-out; flow hurt. That is why this project does not retrain a spatial CNN.
+Those channels helped in-distribution but failed when a generator was held out of training, and adding optical flow made things worse. That is why this project does not retrain a spatial CNN.
 
 \paragraph{Temporal consistency.}
-DeCoF scores frame-to-frame consistency with a transformer over frozen frame embeddings and warns that many temporal models ignore order~\cite{decof}.
+DeCoF (detection from frame consistency) runs a transformer over frozen CLIP frame embeddings, after finding that spatiotemporal CNNs mostly detect spatial artifacts, which reduces video detection to a per-frame problem~\cite{decof}.
 He et~al.\ separate a local defect stream from a global stream and credit learned channel-attention fusion after concatenation~\cite{he2024temporal}.
 MPF-Net argues that uniform frame strides destroy the micro-fluctuations detectors need, and samples contiguous windows instead~\cite{mpfnet}.
 We adopt contiguous windows and the fusion idea, but test them on unseen commercial generators rather than the papers' own splits.
 
 \paragraph{Training-free geometry.}
-D3 uses the volatility of second-order feature distances~\cite{d3}; ReStraV uses stepwise distances and turning angles~\cite{restrav}.
+D3 (detection by difference of differences) uses the volatility of second-order feature distances~\cite{d3}. ReStraV (representation straightening) uses stepwise distances and turning angles of the feature trajectory~\cite{restrav}.
 Both claim that real and generated motion have different geometry. We reimplement those statistics on our frozen embeddings as a baseline that needs no learned sequence model.
 
 \paragraph{What the readout throws away.}
-V-PVP argues that CLS or global average pooling erases per-patch motion, and that a velocity-gated readout recovers it~\cite{vpvp}.
-Frozen probes on modern vision backbones, including CLIP~\cite{clip}, are the other representation bet: change the embedding, not the head.
+V-PVP (velocity-gated patch velocity profiling) argues that summarizing each frame with one vector, a CLS token or a global average, erases per-patch motion, and that a readout over patch-level changes recovers it~\cite{vpvp}.
+Frozen probes on modern vision backbones, including CLIP~\cite{clip} (an encoder trained to match images with their captions), are the other representation bet: change the embedding, not the head.
 Our work differs by holding the train pool and the 17-generator frontier set fixed, so head, window length, and encoder are not confounded.
 
 \section{Dataset}
@@ -87,8 +87,8 @@ The frontier evaluation set has 1{,}786 clips from 17 commercial generators that
 It has no real videos of its own, so each generator is scored against the held-out reals above. Frontier clips are never used to fit, stop, or pick a threshold.
 
 Preprocessing follows MPF-Net's contiguous window~\cite{mpfnet}: $L{=}8$ frames at stride $\mathrm{round}(\mathrm{fps}/8)$, random start, fixed length so duration cannot leak the label~\cite{shortcut}.
-Adjacent-frame differences are amplified as $\mathrm{clip}(\alpha(f_{t+1}-f_t)+128)$ with $\alpha{=}10$ (Figure~\ref{fig:pipeline}).
-The default encoder is frozen ViT-B/16 with SWAG weights~\cite{vit,swag}, pretrained by weak supervision on a large image collection, not on our videos. Each frame or difference image becomes a 768-d vector, cached and reused.
+Adjacent-frame differences are amplified as $\mathrm{clamp}_{[0,255]}(\alpha(f_{t+1}-f_t)+128)$ with $\alpha{=}10$: scaled up, shifted to mid-gray, and clamped to valid pixel values (Figure~\ref{fig:pipeline}).
+The default encoder is a frozen ViT-B/16 (a vision transformer over $16{\times}16$ pixel patches) with SWAG weights~\cite{vit,swag}, pretrained to predict hashtags on about 3.6 billion Instagram images, not on our videos. Each frame or difference image becomes a 768-d vector, cached and reused.
 
 \begin{figure}[t]
   \centering
@@ -100,29 +100,30 @@ The default encoder is frozen ViT-B/16 with SWAG weights~\cite{vit,swag}, pretra
 \section{Methods}
 All primary heads share the same frozen SWAG cache. Only the readout changes, so a gap is not a new backbone.
 
-Let $R\in\mathbb{R}^{T\times D}$ be RGB frame embeddings and $U\in\mathbb{R}^{(T-1)\times D}$ the difference embeddings, with $T{=}8$ and $D{=}768$ for SWAG.
-B1 is logistic regression on $\bar r = \mathrm{mean}_t R$.
+We compare three baselines (B1--B3), three nested learned heads (M1a--c), two fusion heads (M2, M2c), and, separately, swaps of the encoder.
+Let $R\in\mathbb{R}^{T\times D}$ be RGB frame embeddings with rows $r_t$ (frame $t$) and $U\in\mathbb{R}^{(T-1)\times D}$ the difference embeddings, with $T{=}8$ frames and $D{=}768$ dimensions for SWAG.
+B1 is logistic regression (LR) on $\bar r = \frac{1}{T}\sum_t r_t$.
 B2 concatenates $\bar r$ with $\bar u = \mathrm{mean}_t U$ and fits the same logistic regression with balanced class weights. B2 is the bar.
 B3 does not learn a sequence model: D3 scores the standard deviation of second-order inter-frame distances~\cite{d3}; ReStraV maps stepwise distances and turning angles to a small logistic regression~\cite{restrav}.
 
 The learned heads are nested so a transformer win cannot be confused with capacity or smarter pooling.
-M1a feeds $[\bar r;\bar u]$ to a small MLP. Averaging destroys order, so a win is capacity.
+M1a feeds $[\bar r;\bar u]$ to a small MLP. Averaging destroys order, so any win comes from a more flexible classifier, not from order.
 M1b replaces the average with attention pooling and no positional encoding, so it can reweight frames but not use order.
 M1c is a two-layer transformer~\cite{vaswani2017attention} over $R$ with a learnable classification token and positional encodings~\cite{decof}; $\bar u$ is concatenated after the sequence readout.
 M2 replaces concatenation with channel-attention fusion of $\bar r$ and $\bar u$~\cite{he2024temporal}. M2c uses the transformer as the global branch and the same fusion.
 
-Training minimizes video-level binary cross-entropy with a positive-class weight $n_{\mathrm{neg}}/n_{\mathrm{pos}}$, Adam~\cite{kingma2015adam} at learning rate $10^{-3}$ and weight decay $10^{-4}$, batch size 32, at most 30 epochs, and early stopping on in-distribution validation AUC (patience 6). Frontier data is not in this loop.
+Training minimizes video-level binary cross-entropy with a positive-class weight $n_{\mathrm{neg}}/n_{\mathrm{pos}}$, Adam~\cite{kingma2015adam} at learning rate $10^{-3}$ and weight decay $10^{-4}$, batch size 32, at most 30 epochs, and early stopping on in-distribution validation AUC (stop after 6 epochs without improvement, keep the best epoch). Frontier data is not in this loop.
 At test we optionally permute RGB frame order. An order-aware head should lose AUC; a head that only uses per-frame content should not~\cite{decof}.
 
 \section{Experiments and Results}
 We report mean and worst AUC over the 17 frontier generators, averaged across five matched splits (seeds 42, 123, 7, 2024, 31337).
-We also report true-positive rate at a threshold set for 5\% false positives on real validation videos only.
+We also report true-positive rate at a threshold set for 5\% false positives on real validation videos only, because wrongly flagging a real video is the costly error in deployment.
 Paired tests compare seeds that share one real test set, so five wins are not five independent draws of the negatives.
 
 \paragraph{Order does not help on SWAG.}
 Table~\ref{tab:results} is the bake-off. B2 reproduces the locked $0.9549/0.8614$.
 The CS~229 5-channel ResNet-18 (B0), retrained on the same pool, cannot be scored on the frontier set without its frequency preprocessing, so we report it under leave-one-generator-out on the 16 training generators: $0.808$ mean / $0.460$ worst AUC (Latte), well below frozen SWAG features under the same protocol ($0.961$ for the B2 configuration).
-M1a is best among SWAG heads ($0.965/0.878$); paired against B2 the mean gap is $+0.0099$ (5/5 seeds, Wilcoxon $p{=}0.0625$ at $n{=}5$).
+M1a is best among SWAG heads ($0.965/0.878$); paired against B2 the mean gap is $+0.0099$ (5/5 seeds; Wilcoxon signed-rank $p{=}0.0625$, the smallest possible with five pairs).
 M1b ties M1a. M2 beats B2 and loses to M1a on all five seeds (mean gap $-0.0046$).
 M1c and M2c are worse than averaging, and the shuffle gap is about zero.
 So these frozen features do not contain an order signal the transformer learns to use. The small MLP win is capacity, not time.
